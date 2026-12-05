@@ -25,7 +25,7 @@ class Stop_Watch(Timing):
         self.roundings = 0
 
         lap_label = ctk.CTkLabel(self.master, text='Laps:', font=('Arial', 16))
-        center_line = ctk.CTkFrame(self.master, corner_radius=0, fg_color='#555555')
+        center_line = ctk.CTkFrame(self.master, corner_radius=0)
 
         start_button.configure(text='Stop', fg_color=fg_color, text_color=text_color, command=lambda: self.__stop_watch(start_button, pause_button, rounding_button, lap_label, center_line))
         pause_button.configure(text='⏸', fg_color=fg_color, text_color=text_color, command=lambda: self.__stopper(pause_button))
@@ -37,6 +37,7 @@ class Stop_Watch(Timing):
         lap_label.place(relx=0.02, rely=0.55)
         self.lap_frame.place(relx=0.02, rely=0.62, relwidth=0.96, relheight=0.34)
         self.utility.set_default_hover_color()
+        self.utility.set_default_text_color()
 
 
     def __watch_mode_inactive(self, start_button, pause_button, rounding_button, *removable_widgets):
@@ -69,6 +70,11 @@ class Stop_Watch(Timing):
 
 
     def __round_now(self):
+        if self.paused:
+            self.utility.show_warning_text("You cannot round when it's paused", 3)
+            self.msg.info("You cannot round when it's paused")
+            return
+
         if not self.lap_scroll_bar.winfo_ismapped():
             self.lap_scroll_bar.place(relx=0.97, rely=0, relwidth=0.03, relheight=1)
         hours = self.hours_time_label.cget('text')
@@ -87,13 +93,13 @@ class Stop_Watch(Timing):
             time_string += seconds.lstrip('0') + 'sec : '
         time_string += milliseconds + 'ms'
 
-        lap_row = ctk.CTkFrame(self.lap_placeable_frame)
+        lap_row = ctk.CTkFrame(self.lap_placeable_frame, fg_color=self.utility.STANDARD_FG_COLOR)
         lap_row.pack(fill='x', pady=3)
 
-        l1 = ctk.CTkLabel(lap_row, text=f'{self.roundings}.')
-        l2 = ctk.CTkLabel(lap_row, text=time_string)
+        l1 = ctk.CTkLabel(lap_row, text=f'{self.roundings}.', text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
+        l2 = ctk.CTkLabel(lap_row, text=time_string, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
         l1.pack(side='left', padx=5)
-        l2.pack(side='top')
+        l2.place(relx=0.5, rely=0.5, anchor='center')
         self.msg.info(f'Lap {self.roundings} with time "{time_string}" created.')
 
         l1.bind("<MouseWheel>", lambda event: self.lap_canvas.yview_scroll(int(-event.delta / 120),"units"))
@@ -125,10 +131,7 @@ class Stop_Watch(Timing):
         if self.stopped or self.paused:
             return
 
-        elapsed = (
-                self.elapsed_before_pause
-                + time.perf_counter() - self.start_time
-        )
+        elapsed = self.elapsed_before_pause + time.perf_counter() - self.start_time
 
         hours = int(elapsed // 3600)
         minutes = int(elapsed // 60) % 60
@@ -166,6 +169,7 @@ class Stop_Watch(Timing):
 
 
     def build(self):
+        self.set_starting_colors()
         self.top_label_content.configure(text='Stop Watch')
         self.top_label_content.place(**self.TOP_LABEL_POS)
 

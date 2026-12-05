@@ -15,12 +15,18 @@ class Utility():
         self.master = master
         self.build_callable = build_callable
         self.ENTRY_WIDGETS = {}
+        self.border_heading_content = None
         self.msg = MessageR('Utility')
         self.DEFAULT_THEME_COLORS = ThemeEditor(self, self.master).get_standard_colors()
         self.set_theme_colors(self.DEFAULT_THEME_COLORS)
 
     def get_theme_colors(self) -> dict:
         return {key: getattr(self, key) for key in self.DEFAULT_THEME_COLORS}
+
+
+    def update_colors(self):
+        self.DEFAULT_THEME_COLORS = ThemeEditor(self, self.master).get_standard_colors()
+        self.set_theme_colors(self.DEFAULT_THEME_COLORS)
 
 
     def set_theme_colors(self, colors: dict, apply: bool = False) -> None:
@@ -33,6 +39,8 @@ class Utility():
 
         if apply:
             self.apply_standard_colors()
+
+
 
 
     def apply_standard_colors(self, scope=None) -> None:
@@ -71,11 +79,11 @@ class Utility():
                         print(f'{widget.__name__ = }')
                         continue
 
-                    widget.configure(text_color=text_color, fg_color=fg_color, hover_color=self.adjust_color(fg_color, 50))
+                    widget.configure(text_color=text_color, fg_color=fg_color, hover_color=self.adjust_color(fg_color, 40))
                 elif isinstance(widget, ctk.CTkComboBox):
                     widget.configure(border_color=fg_color,
                                      text_color=text_color,
-                                     fg_color=fg_color,
+                                     fg_color=self.STANDARD_WRITABLE_CONTENT_COLOR,
                                      button_color=fg_color,
                                      button_hover_color=self.STANDARD_HOVER_COLOR)
                 elif isinstance(widget, ctk.CTkCheckBox):
@@ -98,34 +106,29 @@ class Utility():
                     widget.configure(progress_color=fg_color)
                 elif isinstance(widget, ctk.CTkOptionMenu):
                     widget.configure(text_color=text_color,
-                                    fg_color=fg_color,
+                                     fg_color=fg_color,
                                      button_color=fg_color,
                                      button_hover_color=self.STANDARD_HOVER_COLOR)
                 elif isinstance(widget, ctk.CTkRadioButton):
                     widget.configure(fg_color=fg_color,
                                      hover_color=self.STANDARD_HOVER_COLOR)
-                # elif isinstance(widget, ctk.CTkFrame):
-                #     place_info = widget.place_info() if widget.winfo_manager() == "place" else {}
-                #     relx = float(place_info.get("relx", 0) or 0)
-                #     border_width = float(widget.cget("border_width") or 0)
-                #     if relx >= 0.90:
-                #         widget.configure(fg_color=self.STANDARD_MODE_BORDER_COLOR)
-                #     elif border_width > 0:
-                #         widget.configure(fg_color=self.STANDARD_ORDERED_FRAME_COLOR,
-                #                          border_color=self.STANDARD_ORDERED_FRAME_BORDER_COLOR)
-                #     else:
-                #         widget.configure(fg_color=self.STANDARD_BACKGROUND_COLOR)
+                elif isinstance(widget, ctk.CTkFrame):
+                    widget.configure(fg_color=self.STANDARD_BACKGROUND_COLOR)
             except Exception:
                 continue
 
     def set_hover_color(self):
-        self.STANDARD_HOVER_COLOR = self.adjust_color(self.STANDARD_FG_COLOR, 50)
+        self.STANDARD_HOVER_COLOR = self.adjust_color(self.STANDARD_FG_COLOR, 40)
+
 
     def set_build_callable(self, build_callable):
         self.build_callable = build_callable
 
+
     def open_theme_editor(self):
-        editor = ThemeEditor(self, self.master, back_callback=self.build_callable)
+        theme_frame = ctk.CTkFrame(self.master)
+        theme_frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        editor = ThemeEditor(self, theme_frame, back_callback=self.build_callable)
         editor._render()
 
 
@@ -163,7 +166,7 @@ class Utility():
         for widget in widgets:
             if isinstance(widget, ctk.CTkFrame):
                 if not isinstance(widget.cget('fg_color'), str) or widget.cget('fg_color')[0] != '#':
-                    widget.configure(fg_color='transparent')
+                    widget.configure(fg_color=self.STANDARD_BACKGROUND_COLOR)
 
 
     def set_default_fg_color(self, scope = None):
@@ -200,7 +203,9 @@ class Utility():
 
                     if isinstance(color, list):
                         self.msg.warning(f'{widget} with {color = }')
-                    widget.configure(hover_color=self.STANDARD_HOVER_COLOR)
+
+                    hover_color = self.adjust_color(color, 40) if self.complementaryColor(color) == self.STANDARD_FG_COLOR else self.STANDARD_HOVER_COLOR
+                    widget.configure(hover_color=hover_color)
 
             if isinstance(widget, ctk.CTkSlider):
                 color = widget.cget('progress_color')
@@ -227,7 +232,8 @@ class Utility():
         for widget in all_widgets:
             if widget not in exclude_widgets:
                 try:
-                    if widget.cget('text_color') != complementary:
+                    text_color = widget.cget('text_color')
+                    if (not isinstance(text_color, str) or text_color[0] != '#') and text_color != complementary:
                         widget.configure(text_color=self.STANDARD_TEXT_COLOR)
                 except Exception as e:
                     continue
@@ -260,6 +266,7 @@ class Utility():
                     widget.configure(text_color=self.STANDARD_BUTTON_TEXT_COLOR)
             elif isinstance(widget, ctk.CTkCheckBox):
                 widget.configure(checkmark_color=self.STANDARD_BUTTON_TEXT_COLOR)
+
 
     def set_ordered_frame_color(self, frame: ctk.CTkFrame):
         frame.configure(fg_color=self.STANDARD_ORDERED_FRAME_COLOR, border_color=self.STANDARD_ORDERED_FRAME_BORDER_COLOR, border_width=3)
@@ -432,10 +439,19 @@ class Utility():
 
     def draw_heading_line(self, fg_color = None, relheight: float = 0.02, rely: float = 0.14, scope = None):
         scope = self.master if not scope else scope
-        fg_color = self.STANDARD_FG_COLOR if not fg_color else fg_color
-        border_heading_content = ctk.CTkFrame(scope, corner_radius=0, fg_color=fg_color)
-        border_heading_content.place(relx=0, rely=rely, relwidth=1, relheight=relheight)
-
+        fg_color = self.STANDARD_MODE_BORDER_COLOR if not fg_color else fg_color
+        if self.border_heading_content:
+            try:
+                if self.border_heading_content.master != scope:
+                    self.border_heading_content.destroy()
+                self.border_heading_content.configure(fg_color=fg_color)
+                return
+            except _tkinter.TclError as tclError:
+                self.border_heading_content = None
+                self.draw_heading_line(fg_color=fg_color, relheight=relheight, rely=rely, scope=scope)
+                return
+        self.border_heading_content = ctk.CTkFrame(scope, corner_radius=0)
+        self.border_heading_content.place(relx=0, rely=rely, relwidth=1, relheight=relheight)
 
     def draw_mode_line(self, scope = None):
         scope = self.master if not scope else scope

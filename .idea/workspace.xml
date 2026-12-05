@@ -5,24 +5,30 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="953a623c-6b89-44a5-8835-fb21d986e12f" name="Changes" comment="">
-      <change afterPath="$PROJECT_DIR$/images/farbkreis.png" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/theme_editor.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/.gitignore" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/Background_Timer.iml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/Background_Timer.iml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/discord.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/discord.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/inspectionProfiles/Project_Default.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/misc.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/misc.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/images/farbkreis.png" beforeDir="false" afterPath="$PROJECT_DIR$/images/colorwheel.png" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/alarm.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/alarm.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/constants.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/constants.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/circular_progress_bar.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/circular_progress_bar.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/number_pickR.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/number_pickR.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/soundS.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/soundS.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/stop_watch.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/stop_watch.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/theme_editor.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/theme_editor.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/timeR.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/timeR.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/timing.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/timing.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/util.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/util.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="FileTemplateManagerImpl">
+    <option name="RECENT_TEMPLATES">
+      <list>
+        <option value="Python Script" />
+      </list>
+    </option>
   </component>
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -36,15 +42,18 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent"><![CDATA[{
-  "keyToString": {
-    "Python.main.executor": "Run",
-    "RunOnceActivity.ShowReadmeOnStart": "true",
-    "git-widget-placeholder": "main",
-    "ignore.virus.scanning.warn.message": "true",
-    "settings.editor.selected.configurable": "discord-application"
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;Python.circular_button.executor&quot;: &quot;Run&quot;,
+    &quot;Python.main.executor&quot;: &quot;Run&quot;,
+    &quot;Python.test.executor&quot;: &quot;Run&quot;,
+    &quot;Python.timeR.executor&quot;: &quot;Run&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
+    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
+    &quot;settings.editor.selected.configurable&quot;: &quot;discord-application&quot;
   }
-}]]></component>
+}</component>
   <component name="RunManager">
     <configuration name="main" type="PythonConfigurationType" factoryName="Python">
       <module name="Background_Timer" />

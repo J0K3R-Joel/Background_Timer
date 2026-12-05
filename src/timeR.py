@@ -12,13 +12,15 @@ from util import Utility
 from timing import Timing
 from constants import Constants
 from soundS import SoundManager
+from circular_button import CircleButton
 
 class TimeR(Timing):
     DEFAULT_NAMES = {
         'volume': 'sound_volume',
         'loop': 'sound_loop',
         'endless': 'endless_loop',
-        'hidden': 'timer_hidden'
+        'hidden': 'timer_hidden',
+        'last': 'last_fast_add_time'
 
     }
 
@@ -26,7 +28,8 @@ class TimeR(Timing):
         DEFAULT_NAMES['volume']: 75,
         DEFAULT_NAMES['loop']: 3,
         DEFAULT_NAMES['endless']: False,
-        DEFAULT_NAMES['hidden']: True
+        DEFAULT_NAMES['hidden']: True,
+        DEFAULT_NAMES['last']: 0
     }
 
 
@@ -41,6 +44,9 @@ class TimeR(Timing):
         self._timer_elapsed = 0
         self._sound_loops_remaining = 0
         self.NUMBERPICKERS = {}
+        self.QUICK_ADD_UNIT = 'minute'
+        self.QUICK_ADD_BUTTONS = []
+        self.QUICK_ADD_FRAME = None
         self.utility = Utility(self.master, self.build)
         self.sound_man = SoundManager(self.master)
         self.selected_sound = self.sound_man.get_selected_sound()
@@ -54,6 +60,7 @@ class TimeR(Timing):
         self.SOUND_LOOPS = dd[self.DEFAULT_NAMES['loop']]
         self.SOUND_VOLUME = dd[self.DEFAULT_NAMES['volume']]
         self.HIDDEN_TIMER = dd[self.DEFAULT_NAMES['hidden']]
+        self.LAST_TIMER_VALUE = dd[self.DEFAULT_NAMES['last']]
 
 
     def __change_setting(self, setting_name: str):
@@ -65,6 +72,8 @@ class TimeR(Timing):
             new_value = self.SOUND_LOOPS
         elif setting_name == self.DEFAULT_NAMES.get('hidden'):
             new_value = self.HIDDEN_TIMER
+        elif setting_name == self.DEFAULT_NAMES.get('last'):
+            new_value = self.LAST_TIMER_VALUE
         else:
             raise NotImplementedError(setting_name, ' does not exist')
 
@@ -72,6 +81,7 @@ class TimeR(Timing):
 
 
     def __change_on_timer(self):
+        self.__hide_quick_add_buttons()
         self.utility.disable_all_buttons_from_scope(self.master)
         self.disable_mode_buttons()
 
@@ -140,8 +150,13 @@ class TimeR(Timing):
 
 
     def __change_off_timer(self):
+        self.__show_quick_add_buttons()
         self.utility.enable_all_buttons_from_scope()
         self.enable_mode_buttons()
+
+        hours = self.NUMBERPICKERS['hour']
+        minutes = self.NUMBERPICKERS['minute']
+        seconds = self.NUMBERPICKERS['second']
 
         button = self.utility.get_specific_button_from_scope('Stop') if not None else self.utility.get_specific_button_from_scope('Start')
         self.utility.change_button_kwargs_widget(button, command=self.__start_timer, text='Start', fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
@@ -157,11 +172,15 @@ class TimeR(Timing):
 
         self.__handle_progress_bar_hidden()
         self.utility.set_default_hover_color()
+        hours.update_colors()
+        minutes.update_colors()
+        seconds.update_colors()
+
 
 
     def __show_hidden_accept_window(self):
         self.utility.disable_all_buttons_from_scope(self._app)
-        pywinstyles.set_opacity(self.master, value=0.1)
+        pywinstyles.set_opacity(self.master, value=0.2)
         pywinstyles.set_opacity(self.get_mode_site(), value=0.2)
 
         self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color='transparent', border_width=3, border_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
@@ -333,7 +352,6 @@ class TimeR(Timing):
 
         self.msg.info('Stopped completely')
 
-
     def __run_timer(self):
         if self.TIMER_RUNNING:
             return
@@ -344,6 +362,13 @@ class TimeR(Timing):
         hours = self.NUMBERPICKERS['hour']
         minutes = self.NUMBERPICKERS['minute']
         seconds = self.NUMBERPICKERS['second']
+
+        self.LAST_TIMER_VALUE = min(99, max(hours.get(), minutes.get(), seconds.get()))
+        self.__change_setting(self.DEFAULT_NAMES['last'])
+        last_size = self.__calculate_button_size(self.LAST_TIMER_VALUE if self.LAST_TIMER_VALUE > 0 else 1)
+
+        self.LAST_TIMER_BUTTON.set_diameter(last_size)
+        self.LAST_TIMER_BUTTON.set_text('+' + str(self.LAST_TIMER_VALUE))
 
         try:
             self.__change_on_timer()
@@ -367,22 +392,15 @@ class TimeR(Timing):
         mixer.music.set_volume(self.SOUND_VOLUME / 100)
 
         self.msg.info('Sound playing')
-
-        self._sound_loops_remaining = (
-            None if isinstance(self.SOUND_LOOPS, str)
-            else self.SOUND_LOOPS
-        )
+        self._sound_loops_remaining = None if isinstance(self.SOUND_LOOPS, str) else self.SOUND_LOOPS
 
         if self._sound_loops_remaining == 0:
             self.msg.info('Sound ended')
             return
 
         mixer.music.play()
+        self._sound_after_id = self.master.after(100, self.__check_sound)
 
-        self._sound_after_id = self.master.after(
-            100,
-            self.__check_sound
-        )
 
     def __check_sound(self):
         if not self.TIMER_RUNNING:
@@ -417,10 +435,139 @@ class TimeR(Timing):
         for picker in self.NUMBERPICKERS.values():
             change_color(picker)
 
+
     def __start_overtime(self):
         self._timer_overtime = True
         self.overtime_sign_label.place(relx=0.3, rely=0.45, anchor='center')
         self.__set_numberpicker_color(self.utility.STANDARD_FG_COLOR)
+
+
+    def __calculate_button_size(self, value):
+        MIN_SIZE = 50
+        MAX_SIZE = 100
+
+        value = max(1, min(99, int(value)))
+
+        return round(MIN_SIZE + (value - 1) / 98 * (MAX_SIZE - MIN_SIZE))
+
+
+    def __change_quick_add_unit(self, unit):
+        self.QUICK_ADD_UNIT = unit
+
+        for button, button_unit in self.UNIT_BUTTONS:
+            if button_unit == unit:
+                button.configure(fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
+            else:
+                button.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR, text_color=self.utility.STANDARD_TEXT_COLOR)
+
+    def __add_quick_time(self, amount):
+        hours = self.NUMBERPICKERS['hour'].get()
+        minutes = self.NUMBERPICKERS['minute'].get()
+        seconds = self.NUMBERPICKERS['second'].get()
+
+        total_seconds = hours * 3600 + minutes * 60 + seconds
+
+        if self.QUICK_ADD_UNIT == 'second':
+            total_seconds += amount
+        elif self.QUICK_ADD_UNIT == 'minute':
+            total_seconds += amount * 60
+        elif self.QUICK_ADD_UNIT == 'hour':
+            total_seconds += amount * 3600
+
+        total_seconds = min(total_seconds, 99 * 3600 + 59 * 60 + 59)
+
+        new_hours = total_seconds // 3600
+        new_minutes = (total_seconds % 3600) // 60
+        new_seconds = total_seconds % 60
+
+        self.NUMBERPICKERS['hour'].set(new_hours)
+        self.NUMBERPICKERS['minute'].set(new_minutes)
+        self.NUMBERPICKERS['second'].set(new_seconds)
+
+
+    def __quick_add_last_timer(self):
+        if self.LAST_TIMER_VALUE <= 0:
+            self.utility.show_warning_text('There is no previous timer value yet!', 3)
+            return
+
+        self.__add_quick_time(self.LAST_TIMER_VALUE)
+
+
+    def __add_seconds(self, amount):
+        hours = self.NUMBERPICKERS['hour'].get()
+        minutes = self.NUMBERPICKERS['minute'].get()
+        seconds = self.NUMBERPICKERS['second'].get()
+
+        total_seconds = hours * 3600 + minutes * 60 + seconds + amount
+        total_seconds = min(total_seconds, 99 * 3600 + 59 * 60 + 59)
+
+        self.NUMBERPICKERS['hour'].set(total_seconds // 3600)
+        self.NUMBERPICKERS['minute'].set((total_seconds % 3600) // 60)
+        self.NUMBERPICKERS['second'].set(total_seconds % 60)
+
+
+    def __hide_quick_add_buttons(self):
+        if self.QUICK_ADD_FRAME:
+            self.QUICK_ADD_FRAME.place_forget()
+
+
+    def __show_quick_add_buttons(self):
+        if self.QUICK_ADD_FRAME:
+            self.QUICK_ADD_FRAME.place(relx=0.01, rely=0.18, relwidth=0.28, relheight=0.50)
+
+
+    def __create_quick_add_buttons(self):
+        self.QUICK_ADD_FRAME = ctk.CTkFrame(self.master)
+
+        quick_add_title = ctk.CTkLabel(self.QUICK_ADD_FRAME, text='＋ Quick Add', font=('Arial', 20, 'bold'), text_color=self.utility.STANDARD_TEXT_COLOR)
+        quick_add_title.place(relx=0.05, rely=0.1, anchor='w')
+
+        quick_add_separator = ctk.CTkFrame(self.QUICK_ADD_FRAME, height=2, fg_color=self.utility.STANDARD_MODE_BORDER_COLOR)
+        quick_add_separator.place(relx=0.05, rely=0.22, relwidth=0.90)
+
+        unit_frame = ctk.CTkFrame(self.QUICK_ADD_FRAME, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
+        unit_frame.place(relx=0.5, rely=0.34, relwidth=0.94, relheight=0.2, anchor='center')
+
+        rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
+        rev_text_color = self.utility.complementaryColor(rev_fg_color)
+        rev_hover_color = self.utility.adjust_color(rev_fg_color, 40)
+
+
+        self.UNIT_BUTTONS = []
+        for index, (unit, text) in enumerate([('hour', 'Hr'), ('minute', 'Min'), ('second', 'Sec')]):
+            button = ctk.CTkButton(unit_frame, text=text, width=40, fg_color=rev_fg_color, text_color=rev_text_color, hover_color=rev_hover_color, command=lambda u=unit: self.__change_quick_add_unit(u))
+            button.place(x=5 + index * 60, y=5)
+            self.UNIT_BUTTONS.append((button, unit))
+
+        button_frame = ctk.CTkFrame(self.QUICK_ADD_FRAME, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
+        button_frame.place(relx=0.5, rely=0.71, relwidth=0.94, relheight=0.55, anchor='center')
+
+        self.QUICK_ADD_BUTTONS = []
+
+        button_color = self.utility.STANDARD_FG_COLOR
+        text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR
+        hover_color = self.utility.STANDARD_HOVER_COLOR
+
+        positions = [
+            (0.27, 0.18),
+            (0.73, 0.18),
+            (0.27, 0.7),
+        ]
+
+        for value, (relx, rely) in zip([15, 30, 45], positions):
+            size = self.__calculate_button_size(value)
+
+            button = CircleButton(button_frame, diameter=size, text=f'+{value}', command=lambda v=value: self.__add_quick_time(v), canvas_bg=self.utility.STANDARD_ORDERED_FRAME_COLOR, bg=button_color, hover_bg=hover_color, active_bg=button_color, fg=text_color, font=('Arial', max(10, size // 5), 'bold'))
+            button.place(relx=relx, rely=rely, anchor='center')
+            self.QUICK_ADD_BUTTONS.append(button)
+
+        last_size = self.__calculate_button_size(self.LAST_TIMER_VALUE if self.LAST_TIMER_VALUE > 0 else 1)
+
+        self.LAST_TIMER_BUTTON = CircleButton(button_frame, diameter=last_size, text='+' + str(self.LAST_TIMER_VALUE), command=self.__quick_add_last_timer, bg=button_color, hover_bg=hover_color, active_bg=button_color, fg=text_color, font=('Arial', max(10, last_size // 5), 'bold'), canvas_bg=self.utility.STANDARD_ORDERED_FRAME_COLOR)
+        self.LAST_TIMER_BUTTON.place(relx=0.73, rely=0.7, anchor='center')
+        self.__change_quick_add_unit(self.QUICK_ADD_UNIT)
+
+        self.QUICK_ADD_FRAME.place(relx=0.01, rely=0.18, relwidth=0.28, relheight=0.50)
 
 
     def __close_sound_manager(self):
@@ -448,7 +595,7 @@ class TimeR(Timing):
 
     def __open_sound_manager(self):
         self.utility.disable_all_buttons_from_scope(self._app)
-        pywinstyles.set_opacity(self.master, value=0.1)
+        pywinstyles.set_opacity(self.master, value=0.2)
         pywinstyles.set_opacity(self.get_mode_site(), value=0.2)
 
         self.sound_man = SoundManager(self.master)
@@ -498,6 +645,7 @@ class TimeR(Timing):
 
 
     def build(self):
+        self.set_starting_colors()
         self.top_label_content.place_forget()
         rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         rev_text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
@@ -551,13 +699,13 @@ class TimeR(Timing):
         hidden_checkbox.place(relx=0.05, rely=0.7, anchor='w')
         endless_checkbox.place(relx=0.32, rely=0.7, anchor='w')
 
-        loop_frame = ctk.CTkFrame(self.settings_frame, fg_color='transparent')
+        loop_frame = ctk.CTkFrame(self.settings_frame, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         loop_label = ctk.CTkLabel(loop_frame, text='Loop Count:')
         loop_start_text = '∞' if self.ENDLESS_LOOP else self.SOUND_LOOPS
         loop_start_text = 3 if self.SOUND_LOOPS == '∞' and not self.ENDLESS_LOOP else loop_start_text  # standard amount if it shouldnt be endless, but the last loop value was endless
         self.loop_var = ctk.StringVar(value=loop_start_text)
         loop_start_state = ctk.DISABLED if self.ENDLESS_LOOP else ctk.NORMAL
-        loop_entry = ctk.CTkEntry(loop_frame, textvariable=self.loop_var)
+        loop_entry = ctk.CTkEntry(loop_frame, textvariable=self.loop_var, fg_color=self.utility.STANDARD_WRITABLE_CONTENT_COLOR)
         loop_entry.configure(state=loop_start_state)
         loop_separator = ctk.CTkFrame(self.settings_frame, width=2, fg_color=self.utility.STANDARD_MODE_BORDER_COLOR)
         loop_separator.place(relx=0.65, rely=0.43, relheight=0.40, relwidth=0.002)
@@ -619,5 +767,7 @@ class TimeR(Timing):
         self.utility.create_entry_name(timer_entry_content, 'timer')
         self.utility.create_entry_name(loop_entry, 'loop')
         self.__setup()
+        self.__create_quick_add_buttons()
         self.overtime_sign_label.configure(text_color=self.utility.STANDARD_FG_COLOR)
-        self.utility.make_label_fit_in_frame(self.selected_volume_variable_label, self.volume_frame, truncate=True)
+        self.utility.set_ordered_frame_color(self.QUICK_ADD_FRAME)
+        self.master.after(50, lambda: self.utility.make_label_fit_in_frame(self.selected_volume_variable_label, self.volume_frame, truncate=True))

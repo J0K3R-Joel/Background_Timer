@@ -21,16 +21,15 @@ class ColorPicker(ctk.CTkToplevel):
 
         self.callback = callback
 
-        percentage = 0.85
         self.h, self.s, self.v = colorsys.rgb_to_hsv(*(int(initial_color[i:i + 2], 16) / 255 for i in (1, 3, 5)))
-        self.v = min(max(self.v, percentage), min(self.v, percentage), key=lambda x: abs(x - percentage))  # Default value is 75% brightness - passt noch nicht, weil bei hellen standard farben ists auf 100% und bei dunklen bei den gewollten 75%
+        self.v = 0.85
 
         self._wheel_img = None
         self._brightness_img = None
 
         ctk.CTkLabel(self, text="Color wheel", font=ctk.CTkFont(size=18, weight="bold")).place(relx=0.5, rely=0.015, anchor="n")
 
-        self.wheel = ctk.CTkCanvas(self, width=280, height=280, highlightthickness=0, bg="#242424")
+        self.wheel = ctk.CTkCanvas(self, width=280, height=280, highlightthickness=0, bg=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
         self.wheel.place(relx=0.5, rely=0.075, anchor="n")
         self.wheel.bind("<Button-1>", self._wheel_pick)
         self.wheel.bind("<B1-Motion>", self._wheel_pick)
@@ -50,15 +49,15 @@ class ColorPicker(ctk.CTkToplevel):
         fields.place(relx=0.5, rely=0.70, anchor="n")
 
         ctk.CTkLabel(fields, text="HEX", width=55, height=28).place(relx=0.015, rely=0.06)
-
         self.hex_entry = ctk.CTkEntry(fields, width=240, height=28)
-        self.hex_entry.place(relx=0.22, rely=0.06)
-        self.hex_entry.bind("<Return>", self._hex_changed)
-
         ctk.CTkLabel(fields, text="RGB", width=55, height=28).place(relx=0.015, rely=0.54)
-
         self.rgb_entry = ctk.CTkEntry(fields, width=240, height=28, placeholder_text="255, 120, 40")
-        self.rgb_entry.place(relx=0.22, rely=0.54)
+        ctk.CTkButton(fields, text="✓", width=28, command=self._hex_changed).place(relx=0.89, rely=0.06)
+        ctk.CTkButton(fields, text="✓", width=28, command=self._rgb_changed).place(relx=0.89, rely=0.54)
+
+        self.rgb_entry.place(relx=0.16, rely=0.54)
+        self.hex_entry.place(relx=0.16, rely=0.06)
+        self.hex_entry.bind("<Return>", self._hex_changed)
         self.rgb_entry.bind("<Return>", self._rgb_changed)
 
         self.preview = ctk.CTkFrame(self, height=28, corner_radius=8)
@@ -70,12 +69,43 @@ class ColorPicker(ctk.CTkToplevel):
         ctk.CTkButton(buttons, text="Save", command=self._accept).place(relx=0, rely=0, relwidth=0.46, relheight=1)
         ctk.CTkButton(buttons, text="Cancel", text_color=self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR), fg_color=self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR), command=self.destroy).place(relx=0.54, rely=0, relwidth=0.46, relheight=1)
 
+        self.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
         self.utility.apply_standard_colors(self)
         self._sync()
+
+    def _rgb_changed(self, _event=None):
+        try:
+            rgb = [int(part.strip()) for part in self.rgb_entry.get().split(",")]
+
+            if len(rgb) != 3 or any(not 0 <= x <= 255 for x in rgb):
+                raise ValueError
+
+            self.h, self.s, self.v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb))
+
+            self._sync()
+
+        except ValueError:
+            messagebox.showerror("Invalid RGB-Code", "Format: 255, 120, 40", parent=self)
+
+
+    def _hex_changed(self, _event=None):
+        try:
+            value = self.hex_entry.get().strip().lstrip("#")
+
+            if len(value) != 6:
+                raise ValueError
+
+            rgb = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            self.h, self.s, self.v = colorsys.rgb_to_hsv(*rgb)
+            self._sync()
+
+        except ValueError:
+            messagebox.showerror("Invalid HEX-Code", "Type something like #FF8800.", parent=self)
 
     def _color(self):
         rgb = colorsys.hsv_to_rgb(self.h, self.s, self.v)
         return "#{:02X}{:02X}{:02X}".format(*(round(c * 255) for c in rgb))
+
 
     def _sync(self):
         color = self._color()
@@ -92,12 +122,13 @@ class ColorPicker(ctk.CTkToplevel):
         self._draw_marker()
         self._draw_brightness()
 
+
     def _draw_wheel(self):
         size = 280
         center = 140
         radius = 132
 
-        image = Image.new("RGB", (size, size), "#242424")
+        image = Image.new("RGB", (size, size), self.utility.STANDARD_BACKGROUND_COLOR)
         pixels = image.load()
 
         for y in range(size):
@@ -118,6 +149,7 @@ class ColorPicker(ctk.CTkToplevel):
 
         self._draw_marker()
 
+
     def _draw_marker(self):
         self.wheel.delete("marker")
 
@@ -128,6 +160,7 @@ class ColorPicker(ctk.CTkToplevel):
         y = 140 - math.sin(angle) * radius
 
         self.wheel.create_oval(x - 6, y - 6, x + 6, y + 6, outline="white", width=2, tags="marker")
+
 
     def _draw_brightness(self):
         image = Image.new("RGB", (280, 20))
@@ -148,6 +181,7 @@ class ColorPicker(ctk.CTkToplevel):
         x = round((1 - self.v) * 279)
         self.brightness.create_line(x, 0, x, 20, fill="white", width=2)
 
+
     def _wheel_pick(self, event):
         dx = event.x - 140
         dy = 140 - event.y
@@ -160,9 +194,11 @@ class ColorPicker(ctk.CTkToplevel):
 
         self._sync()
 
+
     def _brightness_pick(self, event):
         self.v = max(0, min(1, 1 - event.x / 279))
         self._sync()
+
 
     def _hex_changed(self, _event=None):
         try:
@@ -179,6 +215,7 @@ class ColorPicker(ctk.CTkToplevel):
         except ValueError:
             messagebox.showerror("Invalid HEX-Code", "Type something like #FF8800.", parent=self)
 
+
     def _rgb_changed(self, _event=None):
         try:
             rgb = [int(part.strip()) for part in self.rgb_entry.get().split(",")]
@@ -192,6 +229,7 @@ class ColorPicker(ctk.CTkToplevel):
         except ValueError:
             messagebox.showerror("Invalid RGB-Code", "Format: 255, 120, 40", parent=self)
 
+
     def _accept(self):
         self.callback(self._color())
         self.destroy()
@@ -199,7 +237,7 @@ class ColorPicker(ctk.CTkToplevel):
 
 class ThemeEditor:
     COLOR_DESCRIPTIONS = {
-        "STANDARD_FG_COLOR": "Foreground color",
+        "STANDARD_FG_COLOR": "Button color",
         "STANDARD_BACKGROUND_COLOR": "Window background color",
         "STANDARD_TEXT_COLOR": "General text color",
         "STANDARD_BUTTON_TEXT_COLOR": "Button text color",
@@ -224,15 +262,15 @@ class ThemeEditor:
     def __init__(self, utility, scope, title_label=None, back_callback=None):
         self.utility = utility
         self.constants = Constants(self)
-        self.DEFAULT_CONSTANTS["STANDARD_HOVER_COLOR"] = self.utility.adjust_color(self.DEFAULT_CONSTANTS["STANDARD_FG_COLOR"], 50)
+        self.DEFAULT_CONSTANTS = self.constants.get_default_dict()
+        self.DEFAULT_CONSTANTS["STANDARD_HOVER_COLOR"] = self.utility.adjust_color(self.DEFAULT_CONSTANTS["STANDARD_FG_COLOR"], 40)
         self.constants.change_element("STANDARD_HOVER_COLOR", self.DEFAULT_CONSTANTS["STANDARD_HOVER_COLOR"])
-
         self.card_height = 100
         self._app = scope
         self.title_label = title_label
         self.back_callback = back_callback
         self.working = self.constants.get_default_dict()
-        self.scope = ctk.CTkFrame(scope, fg_color=self.working['STANDARD_BACKGROUND_COLOR'])
+        self.scope = ctk.CTkFrame(self._app, fg_color=self.working['STANDARD_BACKGROUND_COLOR'])
         self._images = []
 
 
@@ -283,7 +321,7 @@ class ThemeEditor:
         self._update_layout()
 
         actions = ctk.CTkFrame(self.scope, fg_color=self.working['STANDARD_BACKGROUND_COLOR'])
-        actions.place(relx=0.5, rely=0.95, relwidth=0.98, relheight=0.075, anchor='center')
+        actions.place(relx=0.5, rely=0.94, relwidth=0.98, relheight=0.075, anchor='center')
         fg_color = self.utility.complementaryColor(self.working['STANDARD_FG_COLOR'])
 
         ctk.CTkButton(actions, text="Cancel", font=('Arial', 18), command=self.cancel, text_color=self.utility.complementaryColor(self.working['STANDARD_BUTTON_TEXT_COLOR']), fg_color=fg_color).place(relx=0, rely=0, relwidth=0.47, relheight=1)
@@ -470,14 +508,15 @@ class ThemeEditor:
     def _pick(self, key):
         ColorPicker(self.scope.winfo_toplevel(), self.utility, self.working[key], lambda color: self._set_color(key, color))
 
+
     def _update_layout(self):
         self.main_content.update_idletasks()
         self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
 
+
     def _set_color(self, key, color):
         if getattr(self.utility, key):
             setattr(self.utility, key, color)
-            print(key, color)
             self.utility.set_hover_color()
         self.working[key] = color
         self._render()
@@ -489,22 +528,27 @@ class ThemeEditor:
 
     def save(self):
         self.utility.set_theme_colors(self.working, apply=True)
+        self.DEFAULT_CONSTANTS["STANDARD_HOVER_COLOR"] = self.utility.adjust_color(self.DEFAULT_CONSTANTS["STANDARD_FG_COLOR"], 40)
+
+        for key, value in self.DEFAULT_CONSTANTS.items():
+            self.constants.change_element(key, self.working[key])
+            setattr(self.utility, key, self.working[key])
+
         if self.back_callback:
             self.back_callback()
             self.__clear_editor()
 
+
     def cancel(self):
         self.working = self.constants.get_default_dict()
-
         if self.back_callback:
             self.back_callback()
             self.__clear_editor()
         else:
             self._render()
 
+
     def __clear_editor(self):
         self._unbind_mousewheel()
-        self.utility.clear_visible_widgets(True, scope=self.scope)
-        self.scope.destroy()
-
-    # @TODO fix save / cancel button
+        self.utility.clear_visible_widgets(True, scope=self._app)
+        self._app.destroy()

@@ -4,19 +4,7 @@ import math
 
 
 class CircularProgressBar(tk.Canvas):
-    def __init__(
-        self,
-        master,
-        size=200,
-        max_value=100,
-        value=0,
-        thickness=20,
-        progress_color="#4CAF50",
-        background_color="#333333",
-        text_color="#FFFFFF",
-        font=("Arial", 24),
-        **kwargs,
-    ):
+    def __init__(self, master, size=200, max_value=100, value=0, thickness=20, progress_color="#4CAF50", background_color="#333333", text_color="#FFFFFF", font=("Arial", 24), **kwargs):
         super().__init__(master, width=size, height=size, highlightthickness=0, bg=background_color, **kwargs,)
 
         self.size = size
@@ -30,12 +18,13 @@ class CircularProgressBar(tk.Canvas):
         self.font = font
 
         self._text = None
-
         self._draw()
+
 
     def set_value(self, value):
         value = max(0, min(value, self.max_value))
         self.after(0, lambda: self._set_value(value))
+
 
     def set_max_value(self, max_value):
         if max_value <= 0:
@@ -43,20 +32,18 @@ class CircularProgressBar(tk.Canvas):
 
         self.after(0, lambda: self._set_max_value(max_value))
 
+
     def set_text(self, text):
-        self.after(
-            0,
-            lambda: self._set_text(text)
-        )
+        self.after(0, lambda: self._set_text(text))
+
 
     def set_colors(self, progress=None, background=None, text=None):
         self.after(0, lambda: self._set_colors(progress, background, text))
 
+
     def set_thickness(self, thickness):
-        self.after(
-            0,
-            lambda: self._set_thickness(thickness)
-        )
+        self.after(0, lambda: self._set_thickness(thickness))
+
 
     def reset(self):
         self.set_value(0)
@@ -66,14 +53,17 @@ class CircularProgressBar(tk.Canvas):
         self.value = value
         self._draw()
 
+
     def _set_max_value(self, max_value):
         self.max_value = max_value
         self.value = min(self.value, max_value)
         self._draw()
 
+
     def _set_text(self, text):
         self._text = text
         self._draw()
+
 
     def _set_colors(self, progress, background, text):
         if progress is not None:
@@ -86,12 +76,13 @@ class CircularProgressBar(tk.Canvas):
             self.text_color = text
 
         self.configure(bg=self.background_color)
-
         self._draw()
+
 
     def _set_thickness(self, thickness):
         self.thickness = thickness
         self._draw()
+
 
     def _draw(self):
         self.delete("all")

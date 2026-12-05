@@ -70,6 +70,7 @@ class SoundManager(ctk.CTkToplevel):
         self.play_start_time = None
         self.__load_sounds()
         self.__validate_selected_sound()
+        self.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
 
 
     def __load_saved_configs(self):
@@ -118,7 +119,7 @@ class SoundManager(ctk.CTkToplevel):
         rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         rev_text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
 
-        self.sound_list = ctk.CTkScrollableFrame(self, width=500, height=220)
+        self.sound_list = ctk.CTkScrollableFrame(self, width=500, height=220, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR, border_color=self.utility.STANDARD_ORDERED_FRAME_BORDER_COLOR, border_width=3)
         self.sound_list.pack(fill="both", expand=True, padx=20, pady=(0, 10))
 
         self.bind("<Up>", self.__select_previous)
@@ -132,14 +133,14 @@ class SoundManager(ctk.CTkToplevel):
         self.status_label = ctk.CTkLabel(self, text="", font=ctk.CTkFont(size=14))
         self.status_label.pack(pady=(0, 8))
 
-        timeline_frame = ctk.CTkFrame(self)
+        timeline_frame = ctk.CTkFrame(self, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR, border_color=self.utility.STANDARD_ORDERED_FRAME_BORDER_COLOR, border_width=3)
         timeline_frame.pack(fill="x", padx=20, pady=(0, 5))
 
         self.current_time_label = ctk.CTkLabel(timeline_frame, text="00:00", width=50)
-        self.current_time_label.pack(side="left", padx=(10, 5))
+        self.current_time_label.pack(side="left", padx=(10, 5), pady=5)
 
         self.timeline = ctk.CTkSlider(timeline_frame, from_=0, to=1, command=self.__timeline_changed)
-        self.timeline.pack(side="left", fill="x", expand=True, padx=5)
+        self.timeline.pack(side="left", fill="x", expand=True)
 
         self.timeline.bind("<Button-1>", self.__timeline_mouse_down)
         self.timeline.bind("<ButtonRelease-1>", self.__timeline_mouse_up)
@@ -147,11 +148,11 @@ class SoundManager(ctk.CTkToplevel):
         self.duration_label = ctk.CTkLabel(timeline_frame, text="00:00", width=50)
         self.duration_label.pack(side="right", padx=(5, 10))
 
-        volume_frame = ctk.CTkFrame(self)
+        volume_frame = ctk.CTkFrame(self, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR, border_color=self.utility.STANDARD_ORDERED_FRAME_BORDER_COLOR, border_width=3)
         volume_frame.pack(fill="x", padx=20, pady=5)
 
         volume_label = ctk.CTkLabel(volume_frame, text="Volume:")
-        volume_label.pack(side="left", padx=(15, 5))
+        volume_label.pack(side="left", padx=(15, 5), pady=4)
 
         self.volume_value_label = ctk.CTkLabel(volume_frame, text="100%", width=45)
         self.volume_value_label.pack(side="right", padx=10)
@@ -160,7 +161,7 @@ class SoundManager(ctk.CTkToplevel):
         self.volume_slider.pack(side="left", fill="x", expand=True, padx=10)
         self.volume_slider.set(100)
 
-        playback_frame = ctk.CTkFrame(self)
+        playback_frame = ctk.CTkFrame(self, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR, border_color=self.utility.STANDARD_ORDERED_FRAME_BORDER_COLOR, border_width=3)
         playback_frame.pack(fill="x", padx=20, pady=10)
 
         self.play_button = ctk.CTkButton(playback_frame, text="▶ Play", command=self.__play_selected)
@@ -200,7 +201,6 @@ class SoundManager(ctk.CTkToplevel):
                 self.sounds.append(filename)
 
         self.__cleanup_sound_order()
-
         self.sounds.sort(key=lambda filename: self.SOUND_ORDER.get(filename, 0), reverse=True)
 
 
@@ -218,7 +218,7 @@ class SoundManager(ctk.CTkToplevel):
         self.status_label.configure(text=f"{len(self.sounds)} sound(s) available")
         for index, filename in enumerate(self.sounds):
             fg_color = self.utility.STANDARD_FG_COLOR if index == self.selected_index else self.utility.STANDARD_BACKGROUND_COLOR
-            text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if index == self.selected_index else self.utility.STANDARD_TEXT_COLOR
+            text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if index == self.selected_index else self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR)
             hover_color = self.utility.adjust_color(fg_color, 40)
 
             button = ctk.CTkButton(self.sound_list, text=filename, anchor="w", fg_color=fg_color, text_color=text_color, hover_color=hover_color, command=lambda i=index: self.__select_sound(i),)
@@ -280,11 +280,11 @@ class SoundManager(ctk.CTkToplevel):
         children = self.sound_list.winfo_children()
 
         for index, widget in enumerate(children):
-            if index == self.selected_index:
-                widget.configure(fg_color=self.utility.STANDARD_FG_COLOR)
-            else:
-                widget.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
-        self.utility.set_default_hover_color(self.sound_list)
+            fg_color = self.utility.STANDARD_FG_COLOR if index == self.selected_index else self.utility.STANDARD_BACKGROUND_COLOR
+            text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if index == self.selected_index else self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR)
+            hover_color = self.utility.adjust_color(fg_color, 40)
+            widget.configure(fg_color=fg_color, text_color=text_color, hover_color=hover_color)
+
 
     def __focus_sound_list(self):
         self.focus_set()
@@ -763,12 +763,15 @@ class SoundManager(ctk.CTkToplevel):
         if self.callback_function:
             self.callback_function()
 
+
     def __setup(self):
-        #self.utility.hide_all_frames()
+        self.utility.hide_all_frames()
         self.utility.set_default_fg_color()
         self.utility.set_default_hover_color()
         self.utility.set_default_text_color()
         self.utility.set_default_button_text_color()
+        self.delete_button.configure(text_color=self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR))
+
 
     def start(self, callback_function):
         self.callback_function = callback_function

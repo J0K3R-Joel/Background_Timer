@@ -16,11 +16,27 @@ class Timing():
         self.path_man = PathR(self.__class__.__name__)
 
 
+    def set_starting_colors(self):
+        self.utility.update_colors()
+        self.utility.draw_heading_line(scope=self.master)
+        self.set_mode_button_colors()
+        self.get_mode_site().configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
+        self.master.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR, bg_color=self.utility.STANDARD_BACKGROUND_COLOR)
+        self.utility.draw_mode_line(self.get_mode_site())
+        self.utility.draw_heading_line(scope=self.master)
+
     def build(self):
         pass
 
     def get_mode_site(self):
         return self._mode_site
+
+    def set_mode_button_colors(self):
+        widgets = self.utility.get_widgets_from_scope([], self._mode_site.winfo_children())
+        for widget in widgets:
+            if isinstance(widget, ctk.CTkButton):
+                if not widget.cget('image'):
+                    widget.configure(fg_color=self.utility.STANDARD_FG_COLOR, hover_color=self.utility.STANDARD_HOVER_COLOR)
 
     def set_top_label_content(self, label: ctk.CTkLabel):
         self.top_label_content = label

@@ -31,6 +31,8 @@ if try_show_existing_instance():
 
 app = ctk.CTk()
 app.geometry("800x400")
+app.resizable(False, False)
+app.iconbitmap('images/clock.ico')
 app.title("Background Timer")
 
 mode_site = ctk.CTkFrame(app)
@@ -75,7 +77,6 @@ def start_instance_server(app):
 
             while True:
                 connection, _ = server_socket.accept()
-
                 with connection:
                     command = connection.recv(32).decode("utf-8")
 
@@ -116,6 +117,8 @@ def set_border_mode_button(active_mode_name):
 
 def focus_mode(mode_name):
     global active_mode
+    if active_mode == mode_name:
+        return
 
     mode = MODES[mode_name]
     label = clear_page()
@@ -142,7 +145,7 @@ content_site.place(relx=0.2, rely=0, relwidth=0.8, relheight=1)
 utility.draw_mode_line(mode_site)
 utility.draw_heading_line(scope=content_site)
 
-theme_button = utility.create_theme_button(image_path="images/farbkreis.png", scope=mode_site, size=(36, 36))
+theme_button = utility.create_theme_button(image_path="images/colorwheel.png", scope=mode_site, size=(36, 36))
 theme_button.place(relx=0.5, rely=0.1, anchor="center")
 
 # ==================================
@@ -160,8 +163,8 @@ timer_site = TimeR(*timing_args, app=app)
 stop_watch_site = Stop_Watch(*timing_args)
 alarm_site = Alarm(*timing_args, app=app)
 
-register_mode("Alarm", alarm_site)
 register_mode("Timer", timer_site)
+register_mode("Alarm", alarm_site)
 register_mode("Stop Watch", stop_watch_site)
 
 utility.set_default_button_text_color()
@@ -175,6 +178,6 @@ theme_button.configure(hover_color=utility.complementaryColor(utility.STANDARD_B
 
 app.protocol("WM_DELETE_WINDOW", close_application)
 
-focus_mode("Alarm")
+focus_mode("Timer")
 start_instance_server(app)
 app.mainloop()

@@ -1,3 +1,5 @@
+import time
+
 import _tkinter
 import customtkinter as ctk
 import pywinstyles
@@ -62,6 +64,8 @@ class Alarm(Timing):
         self._last_alarm_check = None
         self._alarm_check_after_id = None
         self._window_hidden_by_alarm = False
+        self.alarm_window = None
+        self.list_scroll_position = 0.0
         self._foreground_alarms_pending_disable = set()
         self.__load_config_files()
 
@@ -232,21 +236,25 @@ class Alarm(Timing):
         fg_color = self.utility.STANDARD_FG_COLOR if self.selected_sound else self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if self.selected_sound else self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
 
-        self.utility.clear_scope()
+        self.utility.clear_scope(self.alarm_window)
         top_label_content = ctk.CTkLabel(self.master, text='Alarm', font=('Arial', 25))
         self.set_top_label_content(top_label_content)
-        self.utility.draw_heading_line()
+        self.utility.draw_heading_line(scope=self.alarm_window)
         self.build()
+        self._start_button
         self.sound_button.configure(fg_color=fg_color, text_color=text_color)
 
 
     def __open_sound_manager(self):
+        remove_fg_color = self.utility.adjust_color(self.cancel_button.cget('fg_color'), 40, self.utility.STANDARD_FG_COLOR)
+        remove_text_color = self.utility.complementaryColor(remove_fg_color)
         self.utility.disable_all_buttons_from_scope(self._app)
-        pywinstyles.set_opacity(self.master, value=0.1)
+        pywinstyles.set_opacity(self.master, value=0.2)
         pywinstyles.set_opacity(self.get_mode_site(), value=0.2)
 
-        self.sound_man = SoundManager(self.master)
+        self.sound_man = SoundManager(self.alarm_window)
         self.sound_man.start(self.__close_sound_manager)
+        self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 40))
 
 
     def __set_sound_states(self, sound = None):
@@ -267,31 +275,43 @@ class Alarm(Timing):
         self.utility.enable_all_buttons_from_scope(self._app)
         pywinstyles.set_opacity(self.master, value=1)
         pywinstyles.set_opacity(self.get_mode_site(), value=1)
-        remove_fg_color = self.utility.adjust_color(self.cancel_button.cget('fg_color'), 50, self.utility.STANDARD_FG_COLOR)
+        comp_fg_col = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
+        comp_text_col = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
+        remove_fg_color = self.utility.adjust_color(self.cancel_button.cget('fg_color'), 40, self.utility.STANDARD_FG_COLOR)
         remove_text_color = self.utility.complementaryColor(remove_fg_color)
 
         self.__set_sound_states()
-        self.utility.set_default_fg_color()
-        self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 50))
+        self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 40))
+        self.cancel_button.configure(fg_color=comp_fg_col, text_color=comp_text_col)
 
-        self.utility.set_default_hover_color()
+    def __restore_alarm_list_position(self):
+        def restore():
+            self.list_canvas.update_idletasks()
+            self.list_canvas.configure(scrollregion=self.list_canvas.bbox("all"))
+            self.list_canvas.yview_moveto(self.list_scroll_position)
+
+        self.master.after(0, restore)
+
+
+    def __save_alarm_list_position(self):
+        if self.list_canvas:
+            self.list_scroll_position = self.list_canvas.yview()[0]
 
 
     def __show_hidden_accept_window(self, header_text: str, body_text: str, accept_text: str | None, decline_text: str):
         self.utility.disable_all_buttons_from_scope(self._app)
-        pywinstyles.set_opacity(self.master, value=0.1)
+        pywinstyles.set_opacity(self.master, value=0.2)
         pywinstyles.set_opacity(self.get_mode_site(), value=0.2)
         choice_placement = 0.25 if accept_text else 0.5
 
-        self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color='transparent', border_width=3, border_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
-        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text=header_text, font=('Arial', 18))
-        information_text_label = ctk.CTkLabel(self._hidden_accept_window_frame, justify='left', text=body_text)
+        self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color=self.utility.STANDARD_BACKGROUND_COLOR, border_width=3, border_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
+        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text=header_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR), font=('Arial', 18))
+        information_text_label = ctk.CTkLabel(self._hidden_accept_window_frame, justify='left', text=body_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
 
         if accept_text:
             accept_button = ctk.CTkButton(self._hidden_accept_window_frame, text=accept_text, command=self.__accept_hidden_accept_window)
             accept_button.place(relx=1-choice_placement, rely=0.9, anchor='center')
         decline_button = ctk.CTkButton(self._hidden_accept_window_frame, text=decline_text, command=self.__decline_hidden_accept_window)
-
 
         information_header_label.place(relx=0.5, rely=0.1, anchor='center')
         information_text_label.place(relx=0.02, rely=0.4, anchor='w')
@@ -359,6 +379,7 @@ class Alarm(Timing):
 
         return due_alarms
 
+
     def __check_running_alarm(self):
         if not self.ALARM_RUNNING:
             return
@@ -391,6 +412,7 @@ class Alarm(Timing):
 
 
     def __cancel_new_alarm(self):
+        self.editing_alarm_index = None
         self.__reset_alarm_page()
 
 
@@ -441,6 +463,7 @@ class Alarm(Timing):
 
         self.TIME_LIST.pop(index)
         self.NAME_LIST.pop(index)
+        self.SHORTENED_NAME_LIST.pop(index)
         self.DESC_LIST.pop(index)
         self.SOUND_LIST.pop(index)
         self.LOOP_LIST.pop(index)
@@ -475,7 +498,10 @@ class Alarm(Timing):
         self._window_hidden_by_alarm = False
         self.__play_alarm_sound(alarm)
 
-        self.__refresh_alarm_list()
+        try:
+            self.__refresh_alarm_list()
+        except _tkinter.TclError as tclError:
+            pass  # Window in the application changed
 
 
     def __refresh_alarm_list(self):
@@ -488,15 +514,19 @@ class Alarm(Timing):
     def __create_alarm_window(self):
         self.list_frame.place_forget()
         self._next_alarm_label.place_forget()
-        self.utility.clear_visible_widgets()
+        self._start_button.place_forget()
+        self._create_alarm_button.place_forget()
+
+        if self.no_alarm_label.winfo_ismapped():
+            self.no_alarm_label.place_forget()
 
         comp_fg_col = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         comp_text_col = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
-        remove_fg_color = self.utility.adjust_color(comp_fg_col, 50, self.utility.STANDARD_FG_COLOR)
+        remove_fg_color = self.utility.adjust_color(comp_fg_col, 40, self.utility.STANDARD_FG_COLOR)
         remove_text_color = self.utility.complementaryColor(remove_fg_color)
 
-        self.cancel_button.configure(fg_color=comp_fg_col, text_color=comp_text_col, hover_color=self.utility.adjust_color(comp_fg_col, 50))
-        self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 50))
+        self.cancel_button.configure(fg_color=comp_fg_col, text_color=comp_text_col, hover_color=self.utility.adjust_color(comp_fg_col, 40))
+        self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 40))
 
         top_position_save = self.TOP_LABEL_POS.copy()
         top_position_save['rely'] = 1 - top_position_save['rely']
@@ -509,7 +539,7 @@ class Alarm(Timing):
         top_position_delete = top_position_save.copy()
         top_position_delete['relx'] = 0.18
 
-        self.utility.draw_heading_line(relheight=0.01, rely=top_position_save['rely'] - 0.09)
+        self.utility.draw_heading_line(relheight=0.01, rely=top_position_save['rely'] - 0.09, scope=self.alarm_window)
 
         self.timer_entry_content.place(**self.TOP_LABEL_POS)
         self.cancel_button.place(**top_position_cancel)
@@ -519,7 +549,6 @@ class Alarm(Timing):
             self.delete_button.place(**top_position_delete)
         else:
             self.delete_button.place_forget()
-
 
         self.new_alarm_window.place(relx=0.5, rely=0.5, relwidth=0.95, relheight=0.75, anchor='center')
         self.utility.make_label_fit_in_frame(self.selected_volume_variable_label, self.volume_frame, truncate=True)
@@ -602,8 +631,8 @@ class Alarm(Timing):
 
 
     def __change_alarm(self, index):
+        self.__save_alarm_list_position()
         self.editing_alarm_index = index
-
         alarm = [
             self.TIME_LIST[index],
             self.NAME_LIST[index],
@@ -643,6 +672,7 @@ class Alarm(Timing):
 
 
     def __create_new_alarm(self):
+        self.__save_alarm_list_position()
         self.editing_alarm_index = None
         self.cancel_button.configure(text='✗ Cancel')
         self.save_button.configure(text='✔ Save')
@@ -658,6 +688,7 @@ class Alarm(Timing):
     def __time_to_minutes(self, time_string):
         hour, minute = map(int, time_string.split(':'))
         return hour * 60 + minute
+
 
     def __get_enabled_alarms(self):
         now = datetime.now()
@@ -730,6 +761,7 @@ class Alarm(Timing):
             return f'{minutes}min {seconds:02d}s'
 
         return f'{seconds}s'
+
 
     def __update_window_state(self):
         if not self.ALARM_RUNNING:
@@ -849,7 +881,7 @@ class Alarm(Timing):
             return
 
         fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
-        text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
+        text_color = self.utility.complementaryColor(fg_color)
         self._start_button.configure(text='Stop', command=self.__stop_alarm, fg_color=fg_color, text_color=text_color, hover_color=self.utility.adjust_color(fg_color, 40))
 
 
@@ -877,7 +909,7 @@ class Alarm(Timing):
         self._window_hidden_by_alarm = False
         self._app.deiconify()
         if self._start_button is not None:
-            self._start_button.configure(text='Start', fg_color=self.utility.STANDARD_FG_COLOR, hover_color=self.utility.adjust_color(self.utility.STANDARD_FG_COLOR, 40), command=self.__start_alarm)
+            self._start_button.configure(text='Start', fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR, hover_color=self.utility.adjust_color(self.utility.STANDARD_FG_COLOR, 40), command=self.__start_alarm)
         self.utility.clear_scope(scope=self.list_placeable_frame)
         self.__create_alarm_list(None)
         self.__update_next_alarm_label()
@@ -925,10 +957,12 @@ class Alarm(Timing):
 
     def __fit_alarm_names(self, index, name_label, time_label, enabled_frame, rung_text):
         self.master.update_idletasks()
-
         name_str: str = name_label.cget('text')
         name_str = name_str[0:len(name_str)-len(rung_text)]
         original_name = name_str
+
+        if self.NAME_LIST[index] != original_name and original_name.endswith('...'):
+            return
 
         try:
             distance = name_label.winfo_x() - time_label.winfo_x() - time_label.winfo_width()
@@ -968,7 +1002,6 @@ class Alarm(Timing):
 
         for alarm_index, alarm in indexed_alarms:
             t, name, s_name, desc, sound, loop, volume, hidden, endless, enabled = alarm
-
             switch_var = ctk.BooleanVar(value=bool(enabled))
             switch_fg_color = self.utility.STANDARD_ORDERED_FRAME_COLOR if switch_var.get() else 'transparent'
             text_color = self.utility.STANDARD_FG_COLOR if switch_var.get() else self.utility.STANDARD_TEXT_COLOR
@@ -979,7 +1012,7 @@ class Alarm(Timing):
 
 
             if alarm_fired:
-                row_fg_color = self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 35, self.utility.STANDARD_FG_COLOR)
+                row_fg_color = self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40, self.utility.STANDARD_FG_COLOR)
                 row_text_color = self.utility.STANDARD_FG_COLOR
                 row_border_color = self.utility.STANDARD_FG_COLOR
             elif self.sound_man.sound_exists(sound):
@@ -987,7 +1020,7 @@ class Alarm(Timing):
                 row_text_color = text_color
                 row_border_color = self.utility.STANDARD_MODE_BORDER_COLOR
             else:
-                row_fg_color = self.utility.complementaryColor(self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 35, self.utility.STANDARD_FG_COLOR))
+                row_fg_color = self.utility.complementaryColor(self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40, self.utility.STANDARD_FG_COLOR))
                 row_text_color = self.utility.complementaryColor(row_fg_color)
                 row_border_color = self.utility.complementaryColor(self.utility.STANDARD_MODE_BORDER_COLOR)
                 self.invalid_sound_exists = True
@@ -1044,49 +1077,54 @@ class Alarm(Timing):
 
 
     def __setup(self):
-        self.utility.hide_all_frames()
+        self.utility.hide_all_frames(self.alarm_window)
         self.utility.set_ordered_frame_color(self.clock_volume_frame)
         self.utility.set_ordered_frame_color(self.description_frame)
         self.utility.set_ordered_frame_color(self.settings_frame)
-        self.utility.set_default_fg_color()
-        self.utility.set_default_hover_color()
-        self.utility.set_default_text_color(self.list_frame)
-        self.utility.set_default_writable_content_color()
-        self.utility.set_default_button_text_color()
+        self.utility.set_default_fg_color(self.alarm_window)
+        self.utility.set_default_hover_color(self.alarm_window)
+        self.utility.set_default_button_text_color(self.alarm_window)
+        self.utility.set_default_text_color(self.list_frame, self.alarm_window)
+        self.utility.set_default_writable_content_color(self.alarm_window)
 
 
     def build(self, event = None):
+        self.set_starting_colors()
+        self.alarm_window = ctk.CTkFrame(self.master, fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
         rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         rev_text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
         self.top_label_content.configure(text='Alarm')
         self.top_label_content.place(**self.TOP_LABEL_POS)
 
-        self.timer_entry_content = EntryExpanding(self.master, space_count=17, start_text='Alarm     ', font=('Arial', 25))
+        self.alarm_window.bind("<Destroy>", lambda event: self.__save_alarm_list_position())
 
-        create_new_alarm_button = ctk.CTkButton(self.master, text='✚ Create', command=self.__create_new_alarm)
+        self.timer_entry_content = EntryExpanding(self.alarm_window, space_count=17, start_text='Alarm     ', font=('Arial', 25))
+
+        self._create_alarm_button = ctk.CTkButton(self.alarm_window, text='✚ Create', command=self.__create_new_alarm)
         position = self.TOP_LABEL_POS.copy()
         position['relx'] = position['rely'] * 2
-        create_new_alarm_button.place(**position)
+        self._create_alarm_button.place(**position)
         start_button_text = 'Start' if not self.ALARM_RUNNING else 'Stop'
         start_button_color = self.utility.STANDARD_FG_COLOR if not self.ALARM_RUNNING else rev_fg_color
         start_text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if not self.ALARM_RUNNING else rev_text_color
-        self._start_button = ctk.CTkButton(self.master, text=start_button_text, fg_color=start_button_color, text_color=start_text_color, command=self.__start_alarm)
-        self._next_alarm_label = ctk.CTkLabel(self.master, text='', font=('Arial', 14))
+
+        self._start_button = ctk.CTkButton(self.alarm_window, text=start_button_text, fg_color=start_button_color, text_color=start_text_color, command=self.__start_alarm)
+        self._next_alarm_label = ctk.CTkLabel(self.alarm_window, text='', font=('Arial', 14))
         self._next_alarm_label.place(relx=0.5, rely=0.97, anchor='center')
         self.__update_next_alarm_label()
 
         position['relx'] = 1 - position['relx']
 
-        no_alarm_label = ctk.CTkLabel(self.master, text='No Alarms created just yet')
+        self.no_alarm_label = ctk.CTkLabel(self.alarm_window, text='No Alarms created just yet')
 
-        self.cancel_button = ctk.CTkButton(self.master, text='✗ Cancel', command=self.__cancel_new_alarm, font=('Arial', 20))
-        self.save_button = ctk.CTkButton(self.master, text='✔ Save', command=self.__check_new_alarm, font=('Arial', 20))
-        self.delete_button = ctk.CTkButton(self.master, text='🗑 Remove', command=self.__delete_alarm, font=('Arial', 20),)
+        self.cancel_button = ctk.CTkButton(self.alarm_window, text='✗ Cancel', command=self.__cancel_new_alarm, font=('Arial', 20))
+        self.save_button = ctk.CTkButton(self.alarm_window, text='✔ Save', command=self.__check_new_alarm, font=('Arial', 20))
+        self.delete_button = ctk.CTkButton(self.alarm_window, text='🗑 Remove', command=self.__delete_alarm, font=('Arial', 20))
 
-        self.new_alarm_window = ctk.CTkFrame(self.master)
+        self.new_alarm_window = ctk.CTkFrame(self.alarm_window)
 
         self.clock_volume_frame = ctk.CTkFrame(self.new_alarm_window)
-        clock_frame = ctk.CTkFrame(self.clock_volume_frame)
+        clock_frame = ctk.CTkFrame(self.clock_volume_frame, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         time_title = ctk.CTkLabel(clock_frame, text='◷ Time', font=('Arial', 20, 'bold'))
         hour_label = ctk.CTkLabel(clock_frame, text='Hour')
         minute_label = ctk.CTkLabel(clock_frame, text='Minute')
@@ -1105,7 +1143,7 @@ class Alarm(Timing):
         time_volume_separator = ctk.CTkFrame(self.clock_volume_frame, width=2, fg_color=self.utility.STANDARD_MODE_BORDER_COLOR)
         time_volume_separator.place(relx=0.472, rely=0.05, relheight=0.9)
 
-        self.volume_frame = ctk.CTkFrame(self.clock_volume_frame)
+        self.volume_frame = ctk.CTkFrame(self.clock_volume_frame, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         volume_title = ctk.CTkLabel(self.volume_frame, text='🔊 Volume', font=('Arial', 20, 'bold'))
         self.volume_var = ctk.IntVar(value=self.VOLUME_LIST[-1])
         self.volume_slider = ctk.CTkSlider(self.volume_frame, orientation='horizontal', scroll_step=0, from_=0, to=100, number_of_steps=100, variable=self.volume_var, command=self.__set_volume)
@@ -1158,7 +1196,7 @@ class Alarm(Timing):
         hidden_checkbox.place(relx=0.24, rely=0.7, anchor='w')
         endless_checkbox.place(relx=0.45, rely=0.7, anchor='w')
 
-        loop_frame = ctk.CTkFrame(self.settings_frame, fg_color='transparent')
+        loop_frame = ctk.CTkFrame(self.settings_frame, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         loop_label = ctk.CTkLabel(loop_frame, text='Loop Count:')
         loop_start_text = '∞' if self.ENDLESS_LIST[-1] else self.LOOP_LIST[-1]
         loop_start_text = 3 if self.LOOP_LIST[-1] == '∞' and not self.ENDLESS_LIST[-1] else loop_start_text
@@ -1176,7 +1214,7 @@ class Alarm(Timing):
         options_separator.lift()
         self.settings_frame.place(relx=0.5, rely=0.8, relwidth=1, relheight=0.27, anchor='center')
 
-        self.list_frame = ctk.CTkFrame(self.master)
+        self.list_frame = ctk.CTkFrame(self.alarm_window)
         self.list_frame_canvas = ctk.CTkFrame(self.list_frame)
         self.list_canvas = ctk.CTkCanvas(self.list_frame_canvas, background=self.utility.STANDARD_BACKGROUND_COLOR, highlightthickness=0, borderwidth=0)
         self.list_scroll_bar = ctk.CTkScrollbar(self.list_frame, orientation='vertical', command=self.list_canvas.yview)
@@ -1191,22 +1229,26 @@ class Alarm(Timing):
         self.list_frame.place(relx=0.02, rely=0.2, relwidth=0.96, relheight=0.75)
 
         if self.alarms_created:
-            if no_alarm_label.winfo_ismapped():
-                no_alarm_label.place_forget()
+            if self.no_alarm_label.winfo_ismapped():
+                self.no_alarm_label.place_forget()
 
             if not self.list_scroll_bar.winfo_ismapped():
-                self.list_scroll_bar.place(relx=0.97, rely=0, relwidth=0.03, relheight=1)
+                self.list_scroll_bar.place(relx=0.97, rely=0.05, relwidth=0.03, relheight=0.9)
                 self._start_button.place(**position)
-                create_new_alarm_button.configure(fg_color=rev_fg_color, text_color=rev_text_color)
                 self.__setup()
+                self._create_alarm_button.configure(fg_color=rev_fg_color, text_color=rev_text_color, hover_color=self.utility.adjust_color(rev_fg_color, 40))
 
             self.__create_alarm_list(None)
+            self.__restore_alarm_list_position()
 
         else:
-            no_alarm_label.place(relx=0.5, rely=0.5, anchor='center')
-            no_alarm_label.lift()
+            self.no_alarm_label.place(relx=0.5, rely=0.5, anchor='center')
+            self.no_alarm_label.lift()
             self.__setup()
 
         self.utility.create_entry_name(loop_entry, 'loop')
         if self._countdown_after_id is None:
             self.__update_next_alarm_label()
+
+        self.utility.draw_heading_line(scope=self.alarm_window)
+        self.alarm_window.place(relx=0, rely=0, relwidth=1, relheight=1)

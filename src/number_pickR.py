@@ -1,13 +1,15 @@
 import customtkinter as ctk
+from util import Utility
 
 class NumberPicker(ctk.CTkFrame):
     def __init__(self, master, min_value: int, max_value: int, with_buttons: bool = True, **kwargs):
-        super().__init__(master, fg_color="transparent", **kwargs)
+        super().__init__(master, fg_color=master.cget('fg_color'), **kwargs)
 
         self.min_value = min_value
         self.max_value = max_value
         self.value = min_value
         self.blocked = False
+        self.utility = Utility(self)
 
         if with_buttons:
             self.up_button = ctk.CTkButton(
@@ -41,6 +43,8 @@ class NumberPicker(ctk.CTkFrame):
         self.label.bind("<MouseWheel>", self.mousewheel)
         self.label.bind("<Double-Button-1>", self.double_click)
         self.label.bind("<Triple-Button-1>", self.triple_click)
+        self.update_colors()
+
 
     def increase(self):
         if self.value < self.max_value:
@@ -53,9 +57,10 @@ class NumberPicker(ctk.CTkFrame):
             self.update_label()
 
     def set(self, value: int):
-        if self.max_value >= value >= self.min_value:
-            self.value = value
-            self.update_label()
+        value = value if value < self.max_value else self.max_value
+        value = value if value > self.min_value else self.min_value
+        self.value = value
+        self.update_label()
 
 
     def update_label(self):
@@ -92,5 +97,12 @@ class NumberPicker(ctk.CTkFrame):
 
     def get_min(self):
         return self.min_value
+
+    def update_colors(self):
+        self.utility.update_colors()
+        self.utility.set_default_button_text_color()
+        self.utility.set_default_fg_color()
+        self.utility.set_default_hover_color()
+
 
 
