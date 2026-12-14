@@ -59,16 +59,18 @@ class Alarm(Timing):
         self._start_button = None
         self._next_alarm_label = None
         self._fired_alarms = set()
+        self._alarm_trigger_counts = []
         self._alarm_channels = {}
         self._alarm_sounds = {}
         self._last_alarm_check = None
+        self._last_announced_next_alarm = None
         self._alarm_check_after_id = None
         self._window_hidden_by_alarm = False
         self.alarm_window = None
         self.list_scroll_position = 0.0
         self._foreground_alarms_pending_disable = set()
         self.__load_config_files()
-
+        self._alarm_trigger_counts = [0] * len(self.TIME_LIST)
 
     def __load_config_files(self):
         dd = self.constants.get_default_dict()
@@ -86,7 +88,6 @@ class Alarm(Timing):
         if not self.TIME_LIST:
             self.__set_first_default_lists()
 
-
     def __reset_all_default_lists(self):
         self.TIME_LIST = list()
         self.NAME_LIST = list()
@@ -98,7 +99,7 @@ class Alarm(Timing):
         self.HIDDEN_LIST = list()
         self.ENDLESS_LIST = list()
         self.ENABLED_LIST = list()
-
+        self._alarm_trigger_counts = []
 
     def __set_first_default_lists(self):
         self.alarms_created = False
@@ -112,7 +113,7 @@ class Alarm(Timing):
         self.HIDDEN_LIST.append(True)
         self.ENDLESS_LIST.append(False)
         self.ENABLED_LIST.append(True)
-
+        self._alarm_trigger_counts.append(0)
 
     def __add_to_default_lists(self):
         max_name_len = 100
@@ -147,6 +148,7 @@ class Alarm(Timing):
         self.HIDDEN_LIST.append(bool(self.hidden_var.get()))
         self.ENDLESS_LIST.append(bool(self.endless_var.get()))
         self.ENABLED_LIST.append(bool(self.enabled_var.get()))
+        self._alarm_trigger_counts.append(0)
         self.alarms_created = True
 
         self.__change_all_settings()
@@ -155,7 +157,6 @@ class Alarm(Timing):
 
         self.msg.info(f'Created: {time_str= } | {name= } | {description= } | {self.selected_sound= } | {loops= } | {self.volume_var.get()= } | {self.hidden_var.get()= } | {self.endless_var.get()= } | {self.enabled_var.get()= }')
         return True
-
 
     def __edit_default_lists(self, index):
         max_name_len = 100
@@ -195,15 +196,12 @@ class Alarm(Timing):
         if self.ALARM_RUNNING:
             self.__refresh_running_alarm()
 
-        self.msg.info(f'Edited {index=}: {time_str= } | {name= } | {description= } | {self.selected_sound= } | {loops= } | {self.volume_var.get()= } | {self.hidden_var.get()= } | {self.endless_var.get()= } | {self.enabled_var.get()= }')
-
+        self.msg.changed(f'{index=}: {time_str= } | {name= } | {description= } | {self.selected_sound= } | {loops= } | {self.volume_var.get()= } | {self.hidden_var.get()= } | {self.endless_var.get()= } | {self.enabled_var.get()= }')
         return True
-
 
     def __change_all_settings(self):
         for short, long in self.DEFAULT_NAMES.items():
             self.__change_setting(long)
-
 
     def __change_setting(self, setting_name: str):
         if setting_name == self.DEFAULT_NAMES.get('time'):
@@ -233,20 +231,22 @@ class Alarm(Timing):
 
 
     def __reset_alarm_page(self):
-        fg_color = self.utility.STANDARD_FG_COLOR if self.selected_sound else self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
-        text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if self.selected_sound else self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
+        fg_color = self.utility.STANDARD_FG_COLOR if self.selected_sound else self.utility.complementaryColor(
+            self.utility.STANDARD_FG_COLOR)
+        text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR if self.selected_sound else self.utility.complementaryColor(
+            self.utility.STANDARD_BUTTON_TEXT_COLOR)
 
         self.utility.clear_scope(self.alarm_window)
         top_label_content = ctk.CTkLabel(self.master, text='Alarm', font=('Arial', 25))
         self.set_top_label_content(top_label_content)
         self.utility.draw_heading_line(scope=self.alarm_window)
         self.build()
-        self._start_button
         self.sound_button.configure(fg_color=fg_color, text_color=text_color)
 
 
     def __open_sound_manager(self):
-        remove_fg_color = self.utility.adjust_color(self.cancel_button.cget('fg_color'), 40, self.utility.STANDARD_FG_COLOR)
+        remove_fg_color = self.utility.adjust_color(self.cancel_button.cget('fg_color'), 40,
+                                                    self.utility.STANDARD_FG_COLOR)
         remove_text_color = self.utility.complementaryColor(remove_fg_color)
         self.utility.disable_all_buttons_from_scope(self._app)
         pywinstyles.set_opacity(self.master, value=0.2)
@@ -257,7 +257,7 @@ class Alarm(Timing):
         self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 40))
 
 
-    def __set_sound_states(self, sound = None):
+    def __set_sound_states(self, sound=None):
         self.selected_sound = sound if sound else self.sound_man.get_selected_sound()
         font_style = ctk.CTkFont(weight=None) if self.selected_sound else ctk.CTkFont(weight='bold')
         selected_text = f'> {self.selected_sound}' if self.selected_sound else f'None, select one first!'
@@ -268,7 +268,6 @@ class Alarm(Timing):
         self.sound_button.configure(fg_color=fg_color, text_color=text_color)
         self.utility.make_label_fit_in_frame(self.selected_volume_variable_label, self.volume_frame, truncate=True)
         self.utility.set_default_hover_color(self.clock_volume_frame)
-
 
 
     def __close_sound_manager(self):
@@ -284,6 +283,7 @@ class Alarm(Timing):
         self.delete_button.configure(fg_color=remove_fg_color, text_color=remove_text_color, hover_color=self.utility.adjust_color(remove_fg_color, 40))
         self.cancel_button.configure(fg_color=comp_fg_col, text_color=comp_text_col)
 
+
     def __restore_alarm_list_position(self):
         def restore():
             self.list_canvas.update_idletasks()
@@ -297,7 +297,6 @@ class Alarm(Timing):
         if self.list_canvas:
             self.list_scroll_position = self.list_canvas.yview()[0]
 
-
     def __show_hidden_accept_window(self, header_text: str, body_text: str, accept_text: str | None, decline_text: str):
         self.utility.disable_all_buttons_from_scope(self._app)
         pywinstyles.set_opacity(self.master, value=0.2)
@@ -305,12 +304,12 @@ class Alarm(Timing):
         choice_placement = 0.25 if accept_text else 0.5
 
         self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color=self.utility.STANDARD_BACKGROUND_COLOR, border_width=3, border_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
-        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text=header_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR), font=('Arial', 18))
+        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text=header_text, text_color=self.utility.complementaryColor( self.utility.STANDARD_BACKGROUND_COLOR), font=('Arial', 18))
         information_text_label = ctk.CTkLabel(self._hidden_accept_window_frame, justify='left', text=body_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
 
         if accept_text:
             accept_button = ctk.CTkButton(self._hidden_accept_window_frame, text=accept_text, command=self.__accept_hidden_accept_window)
-            accept_button.place(relx=1-choice_placement, rely=0.9, anchor='center')
+            accept_button.place(relx=1 - choice_placement, rely=0.9, anchor='center')
         decline_button = ctk.CTkButton(self._hidden_accept_window_frame, text=decline_text, command=self.__decline_hidden_accept_window)
 
         information_header_label.place(relx=0.5, rely=0.1, anchor='center')
@@ -324,7 +323,8 @@ class Alarm(Timing):
 
         if accept_text:
             width_diff = (accept_button.winfo_width() - decline_button.winfo_width())
-            accept_button.place(relx=1-choice_placement-(width_diff/1000/2))  # /1000 to make it size-wise appropiate, /2 because its centered and doesnt need to go all the way to the left (it only needs to go half way)
+            accept_button.place(relx=1 - choice_placement - (
+                        width_diff / 1000 / 2))  # /1000 to make it size-wise appropiate, /2 because its centered and doesnt need to go all the way to the left (it only needs to go half way)
 
             fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
             text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
@@ -381,6 +381,8 @@ class Alarm(Timing):
 
 
     def __check_running_alarm(self):
+        self._alarm_check_after_id = None
+
         if not self.ALARM_RUNNING:
             return
 
@@ -390,7 +392,9 @@ class Alarm(Timing):
         self._last_alarm_check = datetime.now()
         self.__update_window_state()
         self.__update_next_alarm_label()
-        self._alarm_check_after_id = self.master.after(500, self.__check_running_alarm)
+
+        if self.ALARM_RUNNING:
+            self._alarm_check_after_id = self.master.after(1000, self.__check_running_alarm)
 
 
     def __check_new_alarm(self):
@@ -471,6 +475,7 @@ class Alarm(Timing):
         self.HIDDEN_LIST.pop(index)
         self.ENDLESS_LIST.pop(index)
         self.ENABLED_LIST.pop(index)
+        self._alarm_trigger_counts.pop(index)
         self.editing_alarm_index = None
         self.__change_all_settings()
 
@@ -482,18 +487,26 @@ class Alarm(Timing):
 
         self.__reset_alarm_page()
 
+        if self.ALARM_RUNNING:
+            next_alarm = self.__get_next_enabled_alarm()
+            if next_alarm is None:
+                self.__stop_alarm()
+            else:
+                self.__refresh_running_alarm()
+                self.__schedule_next_alarm()
+
 
     def __trigger_alarm(self, alarm):
         index = alarm['index']
-
         trigger_id = (index, alarm['datetime'].date())
 
         if trigger_id in self._fired_alarms:
             return
 
         self._fired_alarms.add(trigger_id)
+        self._alarm_trigger_counts[index] += 1
         self._foreground_alarms_pending_disable.add(index)
-        self.msg.info(f'Alarm triggered: {alarm['time']} - "{alarm['name']}"')
+        self.msg.info(f'Alarm triggered: {alarm["time"]} - "{alarm["name"]}"')
         self._app.deiconify()
         self._window_hidden_by_alarm = False
         self.__play_alarm_sound(alarm)
@@ -559,6 +572,7 @@ class Alarm(Timing):
         self.ENABLED_LIST[index] = enabled
 
         if not enabled:
+            self._alarm_trigger_counts[index] = 0
             self._foreground_alarms_pending_disable.discard(index)
 
             channel = self._alarm_channels.pop(index, None)
@@ -651,7 +665,7 @@ class Alarm(Timing):
 
         self.hour_picker.set(int(hour))
         self.minute_picker.set(int(minute))
-        self.timer_entry_content.set(' ' * 4 + name)
+        self.timer_entry_content.set(name)
         self.description_textbox.delete('1.0', 'end-1c')
         self.description_textbox.insert('1.0', description)
         self.selected_sound = sound
@@ -749,6 +763,43 @@ class Alarm(Timing):
         return min(candidates, key=lambda alarm: alarm['datetime'])
 
 
+    def __get_next_alarm_signature(self, alarm):
+        if alarm is None:
+            return None
+
+        return (
+            alarm['index'],
+            alarm['datetime'],
+            alarm['time'],
+            alarm['name'],
+            alarm['hidden'],
+            alarm['sound'],
+            alarm['loops'],
+            alarm['volume'],
+            alarm['endless']
+        )
+
+
+    def __announce_next_alarm_change(self, next_alarm):
+        if not self.ALARM_RUNNING:
+            return
+
+        new_signature = self.__get_next_alarm_signature(next_alarm)
+        if new_signature == self._last_announced_next_alarm:
+            return
+
+        previous = self._last_announced_next_alarm
+
+        if next_alarm is None:
+            self.msg.changed('Next alarm changed: no enabled alarms remain.')
+        elif previous is None:
+            self.msg.changed(f'Next alarm: {next_alarm["datetime"].strftime("%Y-%m-%d %H:%M")} - "{next_alarm["name"]}"')
+        else:
+            self.msg.changed(f'Next alarm changed: {next_alarm["datetime"].strftime("%Y-%m-%d %H:%M")} - "{next_alarm["name"]}" (previously {previous[2]} - \"{previous[3]}\").')
+
+        self._last_announced_next_alarm = new_signature
+
+
     def __format_remaining_time(self, delta):
         total_seconds = max(0, int(delta.total_seconds()))
         hours, remainder = divmod(total_seconds, 3600)
@@ -790,11 +841,11 @@ class Alarm(Timing):
 
 
     def __update_next_alarm_label(self):
-        self._countdown_after_id = None
         if not self._next_alarm_label:
             return
 
         next_alarm = self.__get_next_enabled_alarm()
+        self.__announce_next_alarm_change(next_alarm)
 
         if not next_alarm or not self.alarms_created:
             text = 'No enabled alarms'
@@ -802,6 +853,7 @@ class Alarm(Timing):
         else:
             now = datetime.now()
             hour, minute = map(int, next_alarm['time'].split(':'))
+
             alarm_datetime = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
 
             if alarm_datetime <= now:
@@ -809,14 +861,29 @@ class Alarm(Timing):
 
             remaining = alarm_datetime - now
             state = 'Running' if self.ALARM_RUNNING else 'Not started'
-            text = f'{state}  •  Next alarm: {next_alarm["time"]} •  in {self.__format_remaining_time(remaining)}'
+            text = (f'{state}  •  Next alarm: {next_alarm["time"]} •  in {self.__format_remaining_time(remaining)}')
 
         try:
             self._next_alarm_label.configure(text=text)
         except _tkinter.TclError:
             pass
 
-        self._countdown_after_id = self.master.after(1000, self.__update_next_alarm_label)
+
+    def __schedule_countdown_update(self):
+        if self._countdown_after_id is not None:
+            self.master.after_cancel(self._countdown_after_id)
+            self._countdown_after_id = None
+
+        self._countdown_after_id = self.master.after(1000, self.__countdown_callback)
+
+
+    def __countdown_callback(self):
+        self._countdown_after_id = None
+
+        self.__update_next_alarm_label()
+
+        if self.alarm_window is not None and self.alarm_window.winfo_exists():
+            self.__schedule_countdown_update()
 
 
     def __refresh_running_alarm(self):
@@ -836,11 +903,11 @@ class Alarm(Timing):
                 self._window_hidden_by_alarm = False
                 self._app.deiconify()
                 self.__stop_alarm()
-                text = f'There is an alarm with an invalid sound! Change it.'
+
+                text = 'There is an alarm with an invalid sound! Change it.'
                 self.msg.bad(text)
                 self.utility.show_warning_text(text, 3)
-
-        self.master.after(500, self.__check_valid_sounds)
+                return
 
 
     def __start_alarm(self):
@@ -848,7 +915,6 @@ class Alarm(Timing):
             self.__stop_alarm()
             return
 
-        self.__change_all_settings()
         next_alarm = self.__get_next_enabled_alarm()
         text = ''
 
@@ -864,6 +930,7 @@ class Alarm(Timing):
             return
 
         self.ALARM_RUNNING = True
+        self._last_announced_next_alarm = self.__get_next_alarm_signature(next_alarm)
         self._fired_alarms.clear()
         self._foreground_alarms_pending_disable.clear()
         self._last_alarm_check = datetime.now()
@@ -871,9 +938,11 @@ class Alarm(Timing):
         self.__update_window_state()
         self.__update_next_alarm_label()
         self.__check_valid_sounds()
-        self._alarm_check_after_id = self.master.after(0, self.__check_running_alarm)
 
-        self.msg.info(f"Alarm system started. Next alarm: {next_alarm['datetime']}")
+        if self._alarm_check_after_id is None:
+            self._alarm_check_after_id = self.master.after(0, self.__check_running_alarm)
+
+        self.msg.start(f"Next alarm: {next_alarm['datetime']}")
 
 
     def __change_on_alarm(self):
@@ -881,21 +950,25 @@ class Alarm(Timing):
             return
 
         fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
-        text_color = self.utility.complementaryColor(fg_color)
+        text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
         self._start_button.configure(text='Stop', command=self.__stop_alarm, fg_color=fg_color, text_color=text_color, hover_color=self.utility.adjust_color(fg_color, 40))
 
 
     def __stop_alarm(self):
         self.ALARM_RUNNING = False
+
         if self._alarm_check_after_id is not None:
             try:
                 self.master.after_cancel(self._alarm_check_after_id)
-            except Exception:
+            except _tkinter.TclError:
                 pass
 
             self._alarm_check_after_id = None
+
         self._fired_alarms.clear()
+        self._alarm_trigger_counts = [0] * len(self.TIME_LIST)
         self._last_alarm_check = None
+        self._last_announced_next_alarm = None
         self._foreground_alarms_pending_disable.clear()
 
         for channel in list(self._alarm_channels.values()):
@@ -903,17 +976,25 @@ class Alarm(Timing):
                 channel.stop()
             except Exception:
                 pass
+
         self._alarm_channels.clear()
         self._alarm_sounds.clear()
 
         self._window_hidden_by_alarm = False
         self._app.deiconify()
+
         if self._start_button is not None:
-            self._start_button.configure(text='Start', fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR, hover_color=self.utility.adjust_color(self.utility.STANDARD_FG_COLOR, 40), command=self.__start_alarm)
+            self._start_button.configure(text='Start',
+                                         fg_color=self.utility.STANDARD_FG_COLOR,
+                                         text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR,
+                                         hover_color=self.utility.adjust_color(self.utility.STANDARD_FG_COLOR, 40),
+                                         command=self.__start_alarm)
+
         self.utility.clear_scope(scope=self.list_placeable_frame)
         self.__create_alarm_list(None)
         self.__update_next_alarm_label()
-        self.msg.info('Alarm system stopped.')
+
+        self.msg.end()
 
 
     def __schedule_next_alarm(self):
@@ -944,7 +1025,7 @@ class Alarm(Timing):
             if not alarm['endless'] and loops <= 0:
                 return
 
-            channel = sound.play(loops=loops-1)
+            channel = sound.play(loops=loops - 1)
             if channel is not None:
                 self._alarm_channels[index] = channel
                 self._alarm_sounds[index] = sound
@@ -958,7 +1039,7 @@ class Alarm(Timing):
     def __fit_alarm_names(self, index, name_label, time_label, enabled_frame, rung_text):
         self.master.update_idletasks()
         name_str: str = name_label.cget('text')
-        name_str = name_str[0:len(name_str)-len(rung_text)]
+        name_str = name_str[0:len(name_str) - len(rung_text)]
         original_name = name_str
 
         if self.NAME_LIST[index] != original_name and original_name.endswith('...'):
@@ -999,6 +1080,8 @@ class Alarm(Timing):
         indexed_alarms = list(enumerate(self.alarms))
         indexed_alarms.sort(key=lambda item: self.__time_to_minutes(item[1][0]))
         self.invalid_sound_exists = False
+        sound_cache = {}
+        invalid_sounds_changed = False
 
         for alarm_index, alarm in indexed_alarms:
             t, name, s_name, desc, sound, loop, volume, hidden, endless, enabled = alarm
@@ -1008,25 +1091,34 @@ class Alarm(Timing):
             switch_text = 'Enabled' if switch_var.get() else 'Disabled'
             today_trigger_id = (alarm_index, datetime.now().date())
             alarm_fired = today_trigger_id in self._fired_alarms
+            trigger_count = self._alarm_trigger_counts[alarm_index]
             invalid_sound_text = ''
 
-
             if alarm_fired:
-                row_fg_color = self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40, self.utility.STANDARD_FG_COLOR)
+                row_fg_color = self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40,
+                                                         self.utility.STANDARD_FG_COLOR)
                 row_text_color = self.utility.STANDARD_FG_COLOR
                 row_border_color = self.utility.STANDARD_FG_COLOR
-            elif self.sound_man.sound_exists(sound):
-                row_fg_color = switch_fg_color
-                row_text_color = text_color
-                row_border_color = self.utility.STANDARD_MODE_BORDER_COLOR
             else:
-                row_fg_color = self.utility.complementaryColor(self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40, self.utility.STANDARD_FG_COLOR))
-                row_text_color = self.utility.complementaryColor(row_fg_color)
-                row_border_color = self.utility.complementaryColor(self.utility.STANDARD_MODE_BORDER_COLOR)
-                self.invalid_sound_exists = True
-                invalid_sound_text = '<=== This alarm has an invalid sound! Change it. ===>'
-                self.SOUND_LIST[alarm_index] = ''
-                self.__change_setting(self.DEFAULT_NAMES['sound'])
+                if sound not in sound_cache:
+                    sound_cache[sound] = bool(sound) and self.sound_man.sound_exists(sound)
+
+                if sound_cache[sound]:
+                    row_fg_color = switch_fg_color
+                    row_text_color = text_color
+                    row_border_color = self.utility.STANDARD_MODE_BORDER_COLOR
+                else:
+                    row_fg_color = self.utility.complementaryColor(
+                        self.utility.adjust_color(self.utility.STANDARD_ORDERED_FRAME_COLOR, 40,
+                                                  self.utility.STANDARD_FG_COLOR))
+                    row_text_color = self.utility.complementaryColor(row_fg_color)
+                    row_border_color = self.utility.complementaryColor(self.utility.STANDARD_MODE_BORDER_COLOR)
+                    self.invalid_sound_exists = True
+                    invalid_sound_text = '<=== This alarm has an invalid sound! Change it. ===>'
+
+                    if self.SOUND_LIST[alarm_index] != '':
+                        self.SOUND_LIST[alarm_index] = ''
+                        invalid_sounds_changed = True
 
             list_row = ctk.CTkFrame(self.list_placeable_frame, border_width=5, corner_radius=20, fg_color=row_fg_color, border_color=row_border_color)
             enabled_frame = ctk.CTkFrame(list_row, fg_color=row_fg_color)
@@ -1034,11 +1126,11 @@ class Alarm(Timing):
             hour, minute = map(int, t.split(':'))
             period = 'AM' if hour < 12 else 'PM'
             hour = hour % 12 or 12
-            rung_text = '🔔 Rung' if alarm_fired else ''
+            rung_text = f'🔔 Rung {trigger_count}x' if trigger_count > 0 else ''
 
             name_text = s_name
             if not s_name.endswith('...'):
-                name_text = s_name + '  •  ' if alarm_fired and s_name else s_name
+                name_text = s_name + '  •  ' if trigger_count > 0 and s_name else s_name
             time_label = ctk.CTkLabel(list_row, text=f'✓ {hour}:{minute:02d} {period}' if alarm_fired else f'{hour}:{minute:02d} {period}', text_color=row_text_color)
             name_label = ctk.CTkLabel(list_row, text=f'{name_text}{rung_text}', text_color=row_text_color)
             enabled_switch = ctk.CTkSwitch(
@@ -1075,6 +1167,9 @@ class Alarm(Timing):
             name_label.configure(cursor='hand2')
             invalid_sound_label.configure(cursor='hand2')
 
+        if invalid_sounds_changed:
+            self.__change_setting(self.DEFAULT_NAMES['sound'])
+
 
     def __setup(self):
         self.utility.hide_all_frames(self.alarm_window)
@@ -1088,7 +1183,7 @@ class Alarm(Timing):
         self.utility.set_default_writable_content_color(self.alarm_window)
 
 
-    def build(self, event = None):
+    def build(self, event=None):
         self.set_starting_colors()
         self.alarm_window = ctk.CTkFrame(self.master, fg_color=self.utility.STANDARD_BACKGROUND_COLOR)
         rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
@@ -1111,6 +1206,7 @@ class Alarm(Timing):
         self._start_button = ctk.CTkButton(self.alarm_window, text=start_button_text, fg_color=start_button_color, text_color=start_text_color, command=self.__start_alarm)
         self._next_alarm_label = ctk.CTkLabel(self.alarm_window, text='', font=('Arial', 14))
         self._next_alarm_label.place(relx=0.5, rely=0.97, anchor='center')
+        self.__schedule_countdown_update()
         self.__update_next_alarm_label()
 
         position['relx'] = 1 - position['relx']
@@ -1146,7 +1242,8 @@ class Alarm(Timing):
         self.volume_frame = ctk.CTkFrame(self.clock_volume_frame, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         volume_title = ctk.CTkLabel(self.volume_frame, text='🔊 Volume', font=('Arial', 20, 'bold'))
         self.volume_var = ctk.IntVar(value=self.VOLUME_LIST[-1])
-        self.volume_slider = ctk.CTkSlider(self.volume_frame, orientation='horizontal', scroll_step=0, from_=0, to=100, number_of_steps=100, variable=self.volume_var, command=self.__set_volume)
+        self.volume_slider = ctk.CTkSlider(self.volume_frame, orientation='horizontal', scroll_step=0, from_=0, to=100,
+                                           number_of_steps=100, variable=self.volume_var, command=self.__set_volume)
         self.volume_value_label = ctk.CTkLabel(self.volume_frame, text=f'Amplification: {int(self.volume_var.get())}%')
         self.volume_slider.set(self.VOLUME_LIST[-1])
 

@@ -8,8 +8,10 @@ class PathR():
         self.__base_path_timer = self.__base_path + '\\Background Timer'
         os.makedirs(self.__base_path_timer, exist_ok=True)
 
-        self.__base_sound_path = self.__base_path_timer + '\\Sounds'
-        self.__base_config_path = self.__base_path_timer + '\\Configs'
+        self.__base_path_timer = os.path.join(self.__base_path, 'Background Timer')
+        self.__base_sound_path = os.path.join(self.__base_path_timer,'Sounds')
+        self.__base_config_path = os.path.join(self.__base_path_timer, 'Configs')
+        self.__base_log_file = os.path.join(self.__base_path_timer, 'logger.log')
 
         # ============ CONFIGS ============
         self.__create_class_config_paths()
@@ -40,6 +42,9 @@ class PathR():
 
     def __get_base_path_timer(self):
         return self.__base_path_timer
+
+    def get_log_path(self):
+        return self.__base_log_file
 
     def get_sound_path(self):
         return self.__base_sound_path

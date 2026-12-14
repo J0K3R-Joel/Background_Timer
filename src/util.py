@@ -342,7 +342,7 @@ class Utility():
         try:
             return self.ENTRY_WIDGETS[name]
         except Exception as e:
-            self.msg.error(str(e))
+            self.msg.error('No entry with name: ' + str(e))
 
     def handle_entry_name_return(self, name: str, return_type: str, invalid_content: str = '', include_value: str = ''):
         content = self.get_entry_by_name(name).get()

@@ -47,6 +47,7 @@ TOP_LABEL_POS = {
 top_label_content = ctk.CTkLabel(content_site, font=("Arial", 25))
 
 msg = MessageR("Global")
+msg.info('=' * 15, ' New Session ', '=' * 15)
 utility = Utility(app)
 
 mixer.init()
@@ -178,6 +179,9 @@ theme_button.configure(hover_color=utility.complementaryColor(utility.STANDARD_B
 
 app.protocol("WM_DELETE_WINDOW", close_application)
 
-focus_mode("Timer")
-start_instance_server(app)
-app.mainloop()
+try:
+    focus_mode("Timer")
+    start_instance_server(app)
+    app.mainloop()
+except Exception as e:
+    msg.error(e)

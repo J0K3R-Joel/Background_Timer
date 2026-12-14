@@ -162,7 +162,7 @@ class TimeR(Timing):
         self.utility.change_button_kwargs_widget(button, command=self.__start_timer, text='Start', fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
 
         timer_entry = self.utility.get_entry_by_name('timer')
-        timer_entry.set(self.top_label_content.cget('text'))
+        timer_entry.set(' ' * 4 + timer_entry.get().strip() + ' ' * 3)
         self.top_label_content.place_forget()
         timer_entry.place(**self.TOP_LABEL_POS)
 
@@ -176,38 +176,38 @@ class TimeR(Timing):
         minutes.update_colors()
         seconds.update_colors()
 
-
-
-    def __show_hidden_accept_window(self):
+    def __show_hidden_accept_window(self, header_text: str, body_text: str, accept_text: str | None, decline_text: str):
         self.utility.disable_all_buttons_from_scope(self._app)
         pywinstyles.set_opacity(self.master, value=0.2)
         pywinstyles.set_opacity(self.get_mode_site(), value=0.2)
+        choice_placement = 0.25 if accept_text else 0.5
 
-        self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color='transparent', border_width=3, border_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
-        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text='The "Hide Timer" checkbox is selected!', font=('Arial', 18))
-        information_text_label = ctk.CTkLabel(self._hidden_accept_window_frame, justify='left', text='This will set the timer in the background and you will not be able to change or stop it again. This window will move to the foreground again, when the time is over. Only then you can modify the timer again!')
-        accept_button = ctk.CTkButton(self._hidden_accept_window_frame, text="I don't need to stop/modify the timer", command=self.__accept_hidden_accept_window)
-        decline_button = ctk.CTkButton(self._hidden_accept_window_frame, text="I want to stop/modify the timer", command=self.__decline_hidden_accept_window)
+        self._hidden_accept_window_frame = ctk.CTkFrame(self._app, fg_color=self.utility.STANDARD_BACKGROUND_COLOR, border_width=3, border_color=self.utility.complementaryColor( self.utility.STANDARD_BACKGROUND_COLOR))
+        information_header_label = ctk.CTkLabel(self._hidden_accept_window_frame, text=header_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR), font=('Arial', 18))
+        information_text_label = ctk.CTkLabel(self._hidden_accept_window_frame, justify='left', text=body_text, text_color=self.utility.complementaryColor(self.utility.STANDARD_BACKGROUND_COLOR))
 
-        choice_placement = 0.25
+        if accept_text:
+            accept_button = ctk.CTkButton(self._hidden_accept_window_frame, text=accept_text, command=self.__accept_hidden_accept_window)
+            accept_button.place(relx=1 - choice_placement, rely=0.9, anchor='center')
+        decline_button = ctk.CTkButton(self._hidden_accept_window_frame, text=decline_text, command=self.__decline_hidden_accept_window)
 
         information_header_label.place(relx=0.5, rely=0.1, anchor='center')
         information_text_label.place(relx=0.02, rely=0.4, anchor='w')
-        accept_button.place(relx=1-choice_placement, rely=0.9, anchor='center')
         decline_button.place(relx=choice_placement, rely=0.9, anchor='center')
         self._hidden_accept_window_frame.place(relx=0.6, rely=0.5, relwidth=0.65, relheight=0.5, anchor='center')
 
         self.utility.make_label_fit_in_frame(information_text_label, self._hidden_accept_window_frame)
         self.utility.set_default_button_text_color(self._hidden_accept_window_frame)
         self.utility.set_default_fg_color(self._hidden_accept_window_frame)
-        self.utility.set_default_button_text_color(self._hidden_accept_window_frame)
 
-        width_diff = (accept_button.winfo_width() - decline_button.winfo_width())
-        accept_button.place(relx=1-choice_placement-(width_diff/1000/2))  # /1000 to make it size-wise appropiate, /2 because its centered and doesnt need to go all the way to the left (it only needs to go half way)
+        if accept_text:
+            width_diff = (accept_button.winfo_width() - decline_button.winfo_width())
+            accept_button.place(relx=1 - choice_placement - (
+                    width_diff / 1000 / 2))  # /1000 to make it size-wise appropiate, /2 because its centered and doesnt need to go all the way to the left (it only needs to go half way)
 
-        fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
-        text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
-        decline_button.configure(fg_color=fg_color, text_color=text_color)
+            fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
+            text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
+            decline_button.configure(fg_color=fg_color, text_color=text_color)
         self.utility.set_default_hover_color(self._hidden_accept_window_frame)
 
 
@@ -259,7 +259,12 @@ class TimeR(Timing):
 
     def __start_timer(self) -> None:
         if self.HIDDEN_TIMER:
-            self.__show_hidden_accept_window()
+            self.__show_hidden_accept_window(
+                header_text='The "Hide Timer" checkbox is selected!',
+                body_text='This will set the timer in the background and you will not be able to change or stop it again. This window will move to the foreground again, when the time is over. Only then you can modify the timer again!',
+                accept_text="I don't need to stop/modify the timer",
+                decline_text="I want to stop/modify the timer"
+            )
         else:
             self.__run_timer()
 
@@ -456,9 +461,9 @@ class TimeR(Timing):
 
         for button, button_unit in self.UNIT_BUTTONS:
             if button_unit == unit:
-                button.configure(fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR)
+                button.configure(fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR, hover_color=self.utility.STANDARD_HOVER_COLOR)
             else:
-                button.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR, text_color=self.utility.STANDARD_TEXT_COLOR)
+                button.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR, text_color=self.utility.STANDARD_TEXT_COLOR, hover_color=self.utility.adjust_color(self.utility.STANDARD_BACKGROUND_COLOR, 40))
 
     def __add_quick_time(self, amount):
         hours = self.NUMBERPICKERS['hour'].get()
@@ -528,14 +533,9 @@ class TimeR(Timing):
         unit_frame = ctk.CTkFrame(self.QUICK_ADD_FRAME, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
         unit_frame.place(relx=0.5, rely=0.34, relwidth=0.94, relheight=0.2, anchor='center')
 
-        rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
-        rev_text_color = self.utility.complementaryColor(rev_fg_color)
-        rev_hover_color = self.utility.adjust_color(rev_fg_color, 40)
-
-
         self.UNIT_BUTTONS = []
         for index, (unit, text) in enumerate([('hour', 'Hr'), ('minute', 'Min'), ('second', 'Sec')]):
-            button = ctk.CTkButton(unit_frame, text=text, width=40, fg_color=rev_fg_color, text_color=rev_text_color, hover_color=rev_hover_color, command=lambda u=unit: self.__change_quick_add_unit(u))
+            button = ctk.CTkButton(unit_frame, text=text, width=40, command=lambda u=unit: self.__change_quick_add_unit(u))
             button.place(x=5 + index * 60, y=5)
             self.UNIT_BUTTONS.append((button, unit))
 
@@ -649,7 +649,7 @@ class TimeR(Timing):
         self.top_label_content.place_forget()
         rev_fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
         rev_text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
-        timer_entry_content = EntryExpanding(self.master, space_count=16, start_text='Timer     ',  placeholder_text='Timer', font=('Arial', 25))
+        timer_entry_content = EntryExpanding(self.master, space_count=16, start_text='Timer    ',  placeholder_text='Timer', font=('Arial', 25))
         timer_entry_content.place(**self.TOP_LABEL_POS)
 
         timer_frame = ctk.CTkFrame(self.master)
