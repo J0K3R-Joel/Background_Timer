@@ -1,4 +1,4 @@
-import time
+from paths import resource_path
 import threading
 from PIL import Image
 import _tkinter
@@ -134,6 +134,8 @@ class Utility():
 
     def create_theme_button(self, image_path: str, scope=None, size=(36, 36), **button_kwargs):
         scope = self.master if scope is None else scope
+        image_path = resource_path(image_path)
+
         image = ctk.CTkImage(light_image=Image.open(image_path), dark_image=Image.open(image_path), size=size)
         button = ctk.CTkButton(scope, text="", image=image, width=size[0], height=size[1], command=self.open_theme_editor, **button_kwargs)
         button._theme_button_image = image

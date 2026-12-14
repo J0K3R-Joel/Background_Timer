@@ -5,12 +5,11 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="953a623c-6b89-44a5-8835-fb21d986e12f" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/src/paths.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/alarm.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/alarm.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/messagR.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/messagR.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/pathR.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/pathR.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/timeR.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/timeR.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/stop_watch.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/stop_watch.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/util.py" beforeDir="false" afterPath="$PROJECT_DIR$/src/util.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />

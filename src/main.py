@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from paths import resource_path
 import pygame.mixer as mixer
 from messagR import MessageR
 from util import Utility
@@ -32,7 +33,7 @@ if try_show_existing_instance():
 app = ctk.CTk()
 app.geometry("800x400")
 app.resizable(False, False)
-app.iconbitmap('images/clock.ico')
+app.iconbitmap(resource_path('images/clock.ico'))
 app.title("Background Timer")
 
 mode_site = ctk.CTkFrame(app)
@@ -47,7 +48,6 @@ TOP_LABEL_POS = {
 top_label_content = ctk.CTkLabel(content_site, font=("Arial", 25))
 
 msg = MessageR("Global")
-msg.info('=' * 15, ' New Session ', '=' * 15)
 utility = Utility(app)
 
 mixer.init()
@@ -73,11 +73,13 @@ def start_instance_server(app):
     def server():
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server_socket:
             server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
             server_socket.bind((INSTANCE_HOST, INSTANCE_PORT))
-            server_socket.listen(1)
+            server_socket.listen(5)
 
             while True:
                 connection, _ = server_socket.accept()
+
                 with connection:
                     command = connection.recv(32).decode("utf-8")
 
@@ -87,11 +89,16 @@ def start_instance_server(app):
     threading.Thread(target=server, daemon=True).start()
 
 
+def is_application_running():
+    return timer_site.TIMER_RUNNING or alarm_site.ALARM_RUNNING or stop_watch_site.STOPWATCH_RUNNING
+
+
 def close_application():
-    if alarm_site.ALARM_RUNNING:
+    if is_application_running():
         app.withdraw()
         return
 
+    msg.info('=' * 15, ' End of session ', '=' * 15)
     app.destroy()
 
 

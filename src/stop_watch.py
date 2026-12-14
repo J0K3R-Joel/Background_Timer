@@ -9,7 +9,7 @@ class Stop_Watch(Timing):
         Timing.__init__(self, *args)
         self.utility = Utility(self.master, self.build)
         self.paused = False
-        self.stopped = False
+        self.STOPWATCH_RUNNING = False
         self.elapsed_before_pause = 0
         self.hours_digits = 2
         self.msg = MessageR(self.__class__.__name__)
@@ -20,7 +20,7 @@ class Stop_Watch(Timing):
         text_color = self.utility.complementaryColor(self.utility.STANDARD_BUTTON_TEXT_COLOR)
         fg_color = self.utility.complementaryColor(self.utility.STANDARD_FG_COLOR)
 
-        self.stopped = False
+        self.STOPWATCH_RUNNING = True
         self.paused = False
         self.roundings = 0
 
@@ -44,7 +44,7 @@ class Stop_Watch(Timing):
         start_button.configure(text='Start', fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR,  command=lambda: self.__start_watch(start_button, pause_button, rounding_button))
         self.enable_mode_buttons()
 
-        self.stopped = True
+        self.STOPWATCH_RUNNING = False
         self.paused = False
         if self.lap_placeable_frame.winfo_children():
             self.utility.clear_scope(self.lap_placeable_frame)
@@ -128,7 +128,7 @@ class Stop_Watch(Timing):
 
 
     def __update_stopwatch(self):
-        if self.stopped or self.paused:
+        if not self.STOPWATCH_RUNNING or self.paused:
             return
 
         elapsed = self.elapsed_before_pause + time.perf_counter() - self.start_time

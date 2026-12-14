@@ -1,0 +1,11 @@
+customtkinter
+
+pygame
+
+pillow
+
+pywinstyles
+
+mutagen
+
+pyinstaller
