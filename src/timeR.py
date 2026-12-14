@@ -46,6 +46,8 @@ class TimeR(Timing):
         self.NUMBERPICKERS = {}
         self.QUICK_ADD_UNIT = 'minute'
         self.QUICK_ADD_BUTTONS = []
+        self.QUICK_ADD_BUTTON_FRAME = None
+        self._QUICK_ADD_BASE_SIZES = []
         self.QUICK_ADD_FRAME = None
         self.utility = Utility(self.master, self.build)
         self.sound_man = SoundManager(self.master)
@@ -372,8 +374,9 @@ class TimeR(Timing):
         self.__change_setting(self.DEFAULT_NAMES['last'])
         last_size = self.__calculate_button_size(self.LAST_TIMER_VALUE if self.LAST_TIMER_VALUE > 0 else 1)
 
-        self.LAST_TIMER_BUTTON.set_diameter(last_size)
+        self._QUICK_ADD_BASE_SIZES[-1] = (self.LAST_TIMER_BUTTON, last_size)
         self.LAST_TIMER_BUTTON.set_text('+' + str(self.LAST_TIMER_VALUE))
+        self.master.after_idle(self.__resize_quick_add_buttons)
 
         try:
             self.__change_on_timer()
@@ -446,10 +449,9 @@ class TimeR(Timing):
         self.overtime_sign_label.place(relx=0.3, rely=0.45, anchor='center')
         self.__set_numberpicker_color(self.utility.STANDARD_FG_COLOR)
 
-
     def __calculate_button_size(self, value):
-        MIN_SIZE = 50
-        MAX_SIZE = 100
+        MIN_SIZE = 60
+        MAX_SIZE = 120
 
         value = max(1, min(99, int(value)))
 
@@ -464,6 +466,7 @@ class TimeR(Timing):
                 button.configure(fg_color=self.utility.STANDARD_FG_COLOR, text_color=self.utility.STANDARD_BUTTON_TEXT_COLOR, hover_color=self.utility.STANDARD_HOVER_COLOR)
             else:
                 button.configure(fg_color=self.utility.STANDARD_BACKGROUND_COLOR, text_color=self.utility.STANDARD_TEXT_COLOR, hover_color=self.utility.adjust_color(self.utility.STANDARD_BACKGROUND_COLOR, 40))
+
 
     def __add_quick_time(self, amount):
         hours = self.NUMBERPICKERS['hour'].get()
@@ -488,6 +491,28 @@ class TimeR(Timing):
         self.NUMBERPICKERS['hour'].set(new_hours)
         self.NUMBERPICKERS['minute'].set(new_minutes)
         self.NUMBERPICKERS['second'].set(new_seconds)
+
+    def __resize_quick_add_buttons(self, event=None):
+        if not self.QUICK_ADD_BUTTON_FRAME or not self._QUICK_ADD_BASE_SIZES:
+            return
+
+        width = self.QUICK_ADD_BUTTON_FRAME.winfo_width()
+        height = self.QUICK_ADD_BUTTON_FRAME.winfo_height()
+
+        if width <= 1 or height <= 1:
+            return
+
+        max_diameter = min(width * 0.46, height * 0.46)
+        largest_base_size = max(size for _, size in self._QUICK_ADD_BASE_SIZES)
+
+        if largest_base_size <= 0:
+            return
+
+        scale_factor = min(1.0, max_diameter / largest_base_size)
+
+        for button, base_size in self._QUICK_ADD_BASE_SIZES:
+            new_size = max(1, round(base_size * scale_factor))
+            button.set_diameter(new_size)
 
 
     def __quick_add_last_timer(self):
@@ -520,7 +545,6 @@ class TimeR(Timing):
         if self.QUICK_ADD_FRAME:
             self.QUICK_ADD_FRAME.place(relx=0.01, rely=0.18, relwidth=0.28, relheight=0.50)
 
-
     def __create_quick_add_buttons(self):
         self.QUICK_ADD_FRAME = ctk.CTkFrame(self.master)
 
@@ -534,40 +558,70 @@ class TimeR(Timing):
         unit_frame.place(relx=0.5, rely=0.34, relwidth=0.94, relheight=0.2, anchor='center')
 
         self.UNIT_BUTTONS = []
+
         for index, (unit, text) in enumerate([('hour', 'Hr'), ('minute', 'Min'), ('second', 'Sec')]):
             button = ctk.CTkButton(unit_frame, text=text, width=40, command=lambda u=unit: self.__change_quick_add_unit(u))
             button.place(x=5 + index * 60, y=5)
             self.UNIT_BUTTONS.append((button, unit))
 
         button_frame = ctk.CTkFrame(self.QUICK_ADD_FRAME, fg_color=self.utility.STANDARD_ORDERED_FRAME_COLOR)
+
         button_frame.place(relx=0.5, rely=0.71, relwidth=0.94, relheight=0.55, anchor='center')
 
+        self.QUICK_ADD_BUTTON_FRAME = button_frame
         self.QUICK_ADD_BUTTONS = []
+        self._QUICK_ADD_BASE_SIZES = []
 
         button_color = self.utility.STANDARD_FG_COLOR
         text_color = self.utility.STANDARD_BUTTON_TEXT_COLOR
         hover_color = self.utility.STANDARD_HOVER_COLOR
 
         positions = [
-            (0.27, 0.18),
-            (0.73, 0.18),
-            (0.27, 0.7),
+            (0.27, 0.27),
+            (0.73, 0.27),
+            (0.27, 0.73),
+            (0.73, 0.73)
         ]
 
-        for value, (relx, rely) in zip([15, 30, 45], positions):
-            size = self.__calculate_button_size(value)
+        values = [15, 30, 45, self.LAST_TIMER_VALUE]
 
-            button = CircleButton(button_frame, diameter=size, text=f'+{value}', command=lambda v=value: self.__add_quick_time(v), canvas_bg=self.utility.STANDARD_ORDERED_FRAME_COLOR, bg=button_color, hover_bg=hover_color, active_bg=button_color, fg=text_color, font=('Arial', max(10, size // 5), 'bold'))
+        for index, (value, (relx, rely)) in enumerate(zip(values, positions)):
+            if index == 3:
+                value = max(0, value)
+                button_size = self.__calculate_button_size(value if value > 0 else 1)
+                command = self.__quick_add_last_timer
+                text = '+' + str(value)
+            else:
+                button_size = self.__calculate_button_size(value)
+                command = lambda v=value: self.__add_quick_time(v)
+                text = f'+{value}'
+
+            button = CircleButton(
+                button_frame,
+                diameter=button_size,
+                text=text,
+                command=command,
+                canvas_bg=self.utility.STANDARD_ORDERED_FRAME_COLOR,
+                bg=button_color,
+                hover_bg=hover_color,
+                active_bg=button_color,
+                fg=text_color,
+                font=('Arial', max(10, button_size // 5), 'bold')
+            )
+
             button.place(relx=relx, rely=rely, anchor='center')
-            self.QUICK_ADD_BUTTONS.append(button)
+            self._QUICK_ADD_BASE_SIZES.append((button, button_size))
 
-        last_size = self.__calculate_button_size(self.LAST_TIMER_VALUE if self.LAST_TIMER_VALUE > 0 else 1)
+            if index == 3:
+                self.LAST_TIMER_BUTTON = button
+            else:
+                self.QUICK_ADD_BUTTONS.append(button)
 
-        self.LAST_TIMER_BUTTON = CircleButton(button_frame, diameter=last_size, text='+' + str(self.LAST_TIMER_VALUE), command=self.__quick_add_last_timer, bg=button_color, hover_bg=hover_color, active_bg=button_color, fg=text_color, font=('Arial', max(10, last_size // 5), 'bold'), canvas_bg=self.utility.STANDARD_ORDERED_FRAME_COLOR)
-        self.LAST_TIMER_BUTTON.place(relx=0.73, rely=0.7, anchor='center')
         self.__change_quick_add_unit(self.QUICK_ADD_UNIT)
 
         self.QUICK_ADD_FRAME.place(relx=0.01, rely=0.18, relwidth=0.28, relheight=0.50)
+        button_frame.bind('<Configure>', self.__resize_quick_add_buttons)
+        self.master.after_idle(self.__resize_quick_add_buttons)
 
 
     def __close_sound_manager(self):
